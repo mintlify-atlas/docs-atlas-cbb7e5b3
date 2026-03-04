@@ -1,0 +1,160 @@
+{
+  "projectType": "saas",
+  "projectName": "xyOps",
+  "projectDescription": "A complete workflow automation and server monitoring system with job scheduling, alerting, and incident response.",
+  "theme": "aspen",
+  "primaryColor": "#848c8e",
+  "lightColor": "#11161e",
+  "darkColor": "#cfd0d2",
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": [
+              "introduction",
+              "quickstart",
+              "self-hosting"
+            ]
+          },
+          {
+            "group": "Core Concepts",
+            "pages": [
+              "events",
+              "workflows",
+              "jobs",
+              "triggers",
+              "actions",
+              "limits"
+            ]
+          },
+          {
+            "group": "Monitoring & Alerts",
+            "pages": [
+              "servers",
+              "monitors",
+              "alerts",
+              "snapshots"
+            ]
+          },
+          {
+            "group": "Organization",
+            "pages": [
+              "categories",
+              "tags",
+              "groups",
+              "channels"
+            ]
+          },
+          {
+            "group": "Operations",
+            "pages": [
+              "tickets",
+              "buckets",
+              "secrets"
+            ]
+          },
+          {
+            "group": "Plugins & Extensions",
+            "pages": [
+              "plugins",
+              "marketplace",
+              "webhooks",
+              "system-hooks"
+            ]
+          },
+          {
+            "group": "Advanced",
+            "pages": [
+              "scaling",
+              "configuration",
+              "cli",
+              "expressions",
+              "data-formats"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "API Reference",
+        "groups": [
+          {
+            "group": "Overview",
+            "pages": [
+              "api/overview",
+              "api/authentication"
+            ]
+          },
+          {
+            "group": "Endpoints",
+            "pages": [
+              "api/events",
+              "api/jobs",
+              "api/servers",
+              "api/monitors",
+              "api/alerts",
+              "api/tickets",
+              "api/users"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "Resources",
+        "groups": [
+          {
+            "group": "Help & Support",
+            "pages": [
+              "recipes",
+              "troubleshooting",
+              "migration"
+            ]
+          },
+          {
+            "group": "Development",
+            "pages": [
+              "development",
+              "contributing",
+              "security"
+            ]
+          },
+          {
+            "group": "About",
+            "pages": [
+              "governance",
+              "changelog"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "Visual workflow editor with graphical orchestration",
+    "Distributed job scheduling across server fleets",
+    "Real-time server monitoring with custom metrics",
+    "Smart alerting with complex triggers and actions",
+    "Integrated ticketing system for incident response",
+    "Plugin marketplace for extensibility",
+    "Built-in secrets management",
+    "Docker-native with satellite architecture"
+  ],
+  "publicApiSurface": [
+    "POST /api/app/run_event - Launch job from event",
+    "GET /api/app/get_schedule - Get job schedule",
+    "GET /api/app/get_event_history - Get job history",
+    "POST /api/app/abort_job - Abort running job",
+    "GET /api/app/get_live_stats - Get server statistics",
+    "POST /api/app/create_ticket - Create support ticket",
+    "GET /api/app/get_monitors - Get monitor definitions",
+    "GET /api/app/get_alerts - Get active alerts",
+    "POST /api/app/create_event - Create new event",
+    "PUT /api/app/update_event - Update event configuration",
+    "DELETE /api/app/delete_event - Delete event",
+    "GET /api/app/get_servers - Get server list",
+    "POST /api/app/create_monitor - Create monitor",
+    "POST /api/app/update_alert - Update alert definition"
+  ]
+}
