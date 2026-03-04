@@ -1,0 +1,320 @@
+---
+title: Servers API
+description: Manage server inventory and monitoring data
+---
+
+## Overview
+
+The Servers API provides access to server inventory, real-time monitoring data, and server management operations.
+
+## Get Active Servers
+
+`GET /api/app/get_active_servers/v1`
+
+Get list of all currently connected servers.
+
+### Response
+
+<ResponseField name="rows" type="array">
+  Array of server objects
+</ResponseField>
+
+<ResponseField name="list" type="object">
+  Metadata with total count
+</ResponseField>
+
+### Example
+
+```bash cURL
+curl -H "X-API-Key: YOUR_API_KEY" \
+  https://your-server.com/api/app/get_active_servers/v1
+```
+
+```json Response
+{
+  "code": 0,
+  "rows": [
+    {
+      "id": "s12345",
+      "hostname": "web-01.example.com",
+      "ip": "192.168.1.10",
+      "groups": ["production", "web"],
+      "cpu": { "cores": 8, "usage": 45.2 },
+      "mem": { "total": 16000000000, "free": 8000000000 },
+      "online": true
+    }
+  ],
+  "list": { "length": 1 }
+}
+```
+
+## Get Server
+
+`GET /api/app/get_server/v1`
+
+Get detailed information about a specific server including full minute monitoring data.
+
+### Parameters
+
+<ParamField path="id" type="string" required>
+  Server ID
+</ParamField>
+
+### Response
+
+<ResponseField name="server" type="object">
+  Server object with configuration and status
+</ResponseField>
+
+<ResponseField name="data" type="object">
+  Full monitoring data from last minute
+</ResponseField>
+
+<ResponseField name="online" type="boolean">
+  Whether server is currently connected
+</ResponseField>
+
+### Example
+
+```bash cURL
+curl -H "X-API-Key: YOUR_API_KEY" \
+  "https://your-server.com/api/app/get_server/v1?id=s12345"
+```
+
+```json Response
+{
+  "code": 0,
+  "server": {
+    "id": "s12345",
+    "hostname": "web-01.example.com",
+    "groups": ["production", "web"],
+    "enabled": true
+  },
+  "data": {
+    "cpu": { "cores": 8, "usage": 45.2 },
+    "mem": { "total": 16000000000, "used": 8000000000 },
+    "disk": { "total": 500000000000, "used": 250000000000 },
+    "net": { "bytes_sent": 1234567890, "bytes_recv": 9876543210 }
+  },
+  "online": true
+}
+```
+
+## Update Server
+
+`POST /api/app/update_server/v1`
+
+Update server configuration (title, enabled status, groups, etc.). Requires the `update_servers` privilege.
+
+### Parameters
+
+<ParamField path="id" type="string" required>
+  Server ID to update
+</ParamField>
+
+<ParamField path="title" type="string">
+  Custom display name
+</ParamField>
+
+<ParamField path="enabled" type="boolean">
+  Whether server is enabled
+</ParamField>
+
+<ParamField path="groups" type="array">
+  Array of group IDs
+</ParamField>
+
+<ParamField path="icon" type="string">
+  Material Design icon name
+</ParamField>
+
+<ParamField path="autoGroup" type="boolean">
+  Enable automatic group assignment
+</ParamField>
+
+### Example
+
+```bash cURL
+curl -X POST \
+  -H "Content-Type: application/json" \
+  -H "X-API-Key: YOUR_API_KEY" \
+  -d '{
+    "id": "s12345",
+    "title": "Production Web Server",
+    "groups": ["production", "web", "nginx"]
+  }' \
+  https://your-server.com/api/app/update_server/v1
+```
+
+## Update Server Data
+
+`POST /api/app/update_server_data/v1`
+
+Update custom user data stored with server. Requires the `update_servers` privilege.
+
+### Parameters
+
+<ParamField path="id" type="string" required>
+  Server ID
+</ParamField>
+
+<ParamField path="data" type="object" required>
+  User data object (shallow-merged unless replace is true)
+</ParamField>
+
+<ParamField path="replace" type="boolean">
+  If true, replace entire userData object instead of merging
+</ParamField>
+
+### Example
+
+```bash cURL
+curl -X POST \
+  -H "Content-Type: application/json" \
+  -H "X-API-Key: YOUR_API_KEY" \
+  -d '{
+    "id": "s12345",
+    "data": {
+      "location": "us-west-1",
+      "owner": "DevOps Team"
+    }
+  }' \
+  https://your-server.com/api/app/update_server_data/v1
+```
+
+```json Response
+{
+  "code": 0,
+  "data": {
+    "location": "us-west-1",
+    "owner": "DevOps Team"
+  }
+}
+```
+
+## Delete Server
+
+`POST /api/app/delete_server/v1`
+
+Permanently delete a server and optionally its monitoring history. Requires admin privileges.
+
+### Parameters
+
+<ParamField path="id" type="string" required>
+  Server ID to delete
+</ParamField>
+
+<ParamField path="history" type="boolean">
+  If true, also delete all monitoring data
+</ParamField>
+
+### Example
+
+```bash cURL
+curl -X POST \
+  -H "Content-Type: application/json" \
+  -H "X-API-Key: YOUR_API_KEY" \
+  -d '{
+    "id": "s12345",
+    "history": true
+  }' \
+  https://your-server.com/api/app/delete_server/v1
+```
+
+<Warning>
+This operation sends an uninstall command to online servers. For offline servers, only monitoring data is deleted if history is true.
+</Warning>
+
+## Watch Server
+
+`POST /api/app/watch_server/v1`
+
+Set a watch on a server to take monitoring snapshots every minute for a specified duration. Requires the `create_snapshots` privilege.
+
+### Parameters
+
+<ParamField path="id" type="string" required>
+  Server ID
+</ParamField>
+
+<ParamField path="duration" type="number" required>
+  Watch duration in seconds (0 to cancel)
+</ParamField>
+
+### Example
+
+```bash cURL
+curl -X POST \
+  -H "Content-Type: application/json" \
+  -H "X-API-Key: YOUR_API_KEY" \
+  -d '{
+    "id": "s12345",
+    "duration": 3600
+  }' \
+  https://your-server.com/api/app/watch_server/v1
+```
+
+## Create Snapshot
+
+`POST /api/app/create_snapshot/v1`
+
+Manually create a monitoring snapshot for a server. Requires the `create_snapshots` privilege.
+
+### Parameters
+
+<ParamField path="server" type="string" required>
+  Server ID
+</ParamField>
+
+### Response
+
+<ResponseField name="id" type="string">
+  Generated snapshot ID
+</ResponseField>
+
+### Example
+
+```bash cURL
+curl -X POST \
+  -H "Content-Type: application/json" \
+  -H "X-API-Key: YOUR_API_KEY" \
+  -d '{"server": "s12345"}' \
+  https://your-server.com/api/app/create_snapshot/v1
+```
+
+```json Response
+{
+  "code": 0,
+  "id": "snap123abc"
+}
+```
+
+## Delete Snapshot
+
+`POST /api/app/delete_snapshot/v1`
+
+Delete a monitoring snapshot. Requires the `delete_snapshots` privilege.
+
+### Parameters
+
+<ParamField path="id" type="string" required>
+  Snapshot ID to delete
+</ParamField>
+
+### Example
+
+```bash cURL
+curl -X POST \
+  -H "Content-Type: application/json" \
+  -H "X-API-Key: YOUR_API_KEY" \
+  -d '{"id": "snap123abc"}' \
+  https://your-server.com/api/app/delete_snapshot/v1
+```
+
+## Get Live Stats
+
+Real-time server metrics are available through the active server endpoints. For historical monitoring data, see the [Monitors API](/api/monitors).
+
+<Note>
+Server IDs are automatically generated when servers first connect. Use the hostname to identify servers if the ID is not yet known.
+</Note>

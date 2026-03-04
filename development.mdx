@@ -1,94 +1,291 @@
 ---
-title: 'Development'
-description: 'Preview changes locally to update your docs'
+title: "Development guide"
+description: "Set up xyOps for local development and learn the architecture"
 ---
 
-<Info>
-  **Prerequisites**:
-  - Node.js version 19 or higher
-  - A docs repository with a `docs.json` file
-</Info>
+This guide covers setting up xyOps for local development, understanding the architecture, and making contributions.
 
-Follow these steps to install and run Mintlify on your operating system.
+## Prerequisites
+
+Before starting, install:
+
+- Node.js v16 or later ([download](https://nodejs.org/en/download))
+- Git
+- A code editor
+
+## Local development setup
 
 <Steps>
-<Step title="Install the Mintlify CLI">
+  <Step title="Clone the repository">
+    ```bash
+    git clone https://github.com/pixlcore/xyops.git
+    cd xyops
+    ```
+  </Step>
 
-```bash
-npm i -g mint
-```
-</Step>
+  <Step title="Install dependencies">
+    ```bash
+    npm install
+    ```
 
-<Step title="Preview locally">
+    This installs all required Node.js packages including the pixl-server framework and dependencies.
+  </Step>
 
-Navigate to your docs directory where your `docs.json` file is located, and run the following command:
+  <Step title="Build the client">
+    ```bash
+    node bin/build.js dev
+    ```
 
-```bash
-mint dev
-```
+    This compiles the web UI assets in development mode (unminified).
+  </Step>
 
-A local preview of your documentation will be available at `http://localhost:3000`.
+  <Step title="Start in debug mode">
+    ```bash
+    bin/debug.sh
+    ```
 
-</Step>
+    This starts xyOps with:
+    - Debug logging enabled
+    - Console output visible
+    - Automatic restart on crashes
+    - REPL (read-eval-print loop) for live inspection
+
+    Access the UI at `http://localhost:5522` (default credentials: `admin` / `admin`).
+  </Step>
 </Steps>
 
-## Custom ports
+## Architecture overview
 
-By default, Mintlify uses port 3000. You can customize the port Mintlify runs on by using the `--port` flag. For example, to run Mintlify on port 3333, use this command:
+xyOps is built on the pixl-server framework and consists of several key components:
+
+### Server components
+
+From `~/workspace/source/lib/`:
+
+- **`main.js`** - Entry point, loads pixl-server
+- **`engine.js`** - Core scheduler and event loop
+- **`job.js`** - Job launch and lifecycle management
+- **`workflow.js`** - Workflow execution engine
+- **`schedule.js`** - Trigger evaluation and scheduling
+- **`action.js`** - Action execution (emails, webhooks, etc.)
+- **`alert.js`** - Alert evaluation and invocations
+- **`monitor.js`** - Time-series metrics collection
+- **`server.js`** - Server and worker management
+- **`ticket.js`** - Ticketing system
+- **`multi.js`** - Multi-conductor coordination
+- **`api.js`** - REST API handler
+
+### API endpoints
+
+From `~/workspace/source/lib/api/`:
+
+- `events.js` - Event CRUD operations
+- `jobs.js` - Job monitoring and control
+- `servers.js` - Server inventory
+- `monitors.js` - Monitor management
+- `alerts.js` - Alert definitions
+- `tickets.js` - Ticket system
+- `user.js` - User management
+- `admin.js` - Admin operations
+
+### Client framework
+
+From `~/workspace/source/htdocs/js/`:
+
+The web UI is built with:
+- **jQuery** for DOM manipulation
+- **xyApp** (pixl-xyapp) for single-page app routing
+- **CodeMirror** for code editing
+- **Chart.js** for graphing
+- **xterm.js** for terminal output
+
+## Debug mode features
+
+Debug mode (`bin/debug.sh`) provides:
+
+### REPL console
+
+Press Enter at the console to access the REPL:
+
+```javascript
+> server.config.get('port')
+5522
+
+> server.Storage.listKeys('events', function(err, keys) { console.log(keys); })
+
+> this.schedule
+{ /* scheduler state */ }
+```
+
+The REPL has access to the `server` object and all loaded components.
+
+### Live logging
+
+All components log to STDOUT with color-coded levels:
+- **Error** - Red
+- **Warning** - Yellow
+- **Debug** - Gray
+- **Traffic** - Cyan
+
+Set `debug_level` in `conf/config.json` (1-10) to control verbosity.
+
+## Running tests
+
+xyOps includes a test suite:
 
 ```bash
-mint dev --port 3333
+npm test
 ```
 
-If you attempt to run Mintlify on a port that's already in use, it will use the next available port:
+Tests cover:
+- Event scheduling logic
+- Workflow execution
+- Monitor evaluation
+- Alert conditions
+- Plugin wire protocol
 
-```md
-Port 3000 is already in use. Trying 3001 instead.
-```
+From `~/workspace/source/test/`.
 
-## Mintlify versions
+## Generating self-signed certificates
 
-Please note that each CLI release is associated with a specific version of Mintlify. If your local preview does not align with the production version, please update the CLI:
+For local HTTPS development:
 
 ```bash
-npm mint update
+openssl req -x509 -newkey rsa:2048 \
+  -keyout conf/tls.key \
+  -out conf/tls.crt \
+  -days 365 -nodes \
+  -subj "/CN=localhost"
 ```
 
-## Validating links
+Then enable HTTPS in `conf/config.json`:
 
-The CLI can assist with validating links in your documentation. To identify any broken links, use the following command:
+```json
+{
+  "WebServer": {
+    "https": true,
+    "https_port": 5523,
+    "https_cert_file": "conf/tls.crt",
+    "https_key_file": "conf/tls.key"
+  }
+}
+```
+
+Access at `https://localhost:5523` (accept the self-signed certificate warning).
+
+## Code style
+
+Follow these conventions:
+
+- **Indentation**: Tabs (width 4)
+- **Line length**: No hard limit, but prefer < 120 characters
+- **Semicolons**: Required
+- **Quotes**: Single quotes for strings
+- **Comments**: Explain *why*, not *what*
+
+Existing code uses a consistent style—match it when contributing.
+
+## Making changes
+
+<Steps>
+  <Step title="Create a branch">
+    ```bash
+    git checkout -b my-feature-branch
+    ```
+  </Step>
+
+  <Step title="Make your changes">
+    Edit files in `lib/`, `htdocs/`, or `docs/`.
+    
+    For UI changes, rebuild with:
+    ```bash
+    node bin/build.js dev
+    ```
+    
+    Refresh your browser to see changes.
+  </Step>
+
+  <Step title="Test your changes">
+    - Run the test suite: `npm test`
+    - Test manually in the UI
+    - Check debug logs for errors
+  </Step>
+
+  <Step title="Commit and push">
+    ```bash
+    git add .
+    git commit -m "Add feature: description"
+    git push origin my-feature-branch
+    ```
+  </Step>
+</Steps>
+
+## Contribution guidelines
+
+Before submitting code changes, read our [Contributing Guide](/contributing).
+
+**TL;DR**:
+- We do not accept feature PRs
+- Bug fixes are welcome (open an issue first)
+- Documentation improvements are always appreciated
+- Security issues should be reported privately (see [Security](/security))
+
+## Useful commands
 
 ```bash
-mint broken-links
+# Start in debug mode
+bin/debug.sh
+
+# Start normally (daemon)
+bin/control.sh start
+
+# Stop server
+bin/control.sh stop
+
+# View logs
+tail -f logs/Error.log
+tail -f logs/Debug.log
+
+# Rebuild UI (production)
+node bin/build.js prod
+
+# Run tests
+npm test
+
+# Database CLI
+bin/db-cli.js
+
+# Storage CLI
+bin/storage-cli.js
+
+# Recover admin access
+bin/control.sh recover
 ```
 
-## Deployment
+## Project structure
 
-If the deployment is successful, you should see the following:
+```
+xyops/
+├── bin/           # CLI utilities and control scripts
+├── conf/          # Configuration files
+├── data/          # Storage directory
+├── docs/          # Markdown documentation
+├── htdocs/        # Web UI static assets
+│   ├── css/
+│   ├── js/
+│   └── images/
+├── internal/      # Internal JSON definitions
+├── lib/           # Server-side code
+│   ├── api/       # API endpoint handlers
+│   └── *.js       # Core components
+├── logs/          # Log files
+├── sample_conf/   # Example configurations
+└── test/          # Test suite
+```
 
-<Frame>
-  <img src="/images/checks-passed.png" alt="Screenshot of a deployment confirmation message that says All checks have passed." style={{ borderRadius: '0.5rem' }} />
-</Frame>
+## See also
 
-## Code formatting
-
-We suggest using extensions on your IDE to recognize and format MDX. If you're a VSCode user, consider the [MDX VSCode extension](https://marketplace.visualstudio.com/items?itemName=unifiedjs.vscode-mdx) for syntax highlighting, and [Prettier](https://marketplace.visualstudio.com/items?itemName=esbenp.prettier-vscode) for code formatting.
-
-## Troubleshooting
-
-<AccordionGroup>
-  <Accordion title='Error: Could not load the "sharp" module using the darwin-arm64 runtime'>
-
-    This may be due to an outdated version of node. Try the following:
-    1. Remove the currently-installed version of the CLI: `npm remove -g mint`
-    2. Upgrade to Node v19 or higher.
-    3. Reinstall the CLI: `npm i -g mint`
-  </Accordion>
-
-  <Accordion title="Issue: Encountering an unknown error">
-  
-    Solution: Go to the root of your device and delete the `~/.mintlify` folder. Then run `mint dev` again.
-  </Accordion>
-</AccordionGroup>
-
-Curious about what changed in the latest CLI version? Check out the [CLI changelog](https://www.npmjs.com/package/mintlify?activeTab=versions).
+- [Contributing](/contributing) - Contribution guidelines
+- [Configuration](/configuration) - Config file reference
+- [CLI](/cli) - Command-line tools
+- [Security](/security) - Reporting vulnerabilities

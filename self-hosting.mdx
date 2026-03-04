@@ -1,0 +1,633 @@
+---
+title: "Self-Hosting"
+description: "Deploy xyOps on your own infrastructure with Docker, worker setup, TLS, and storage backends"
+---
+
+## Overview
+
+This guide covers self-hosting xyOps on your own infrastructure. You'll learn how to deploy xyOps with Docker, add worker servers, configure TLS certificates, and set up external storage backends.
+
+<Note>
+**For production deployments**, we strongly recommend our [Enterprise Plan](https://xyops.io/pricing). You'll get white-glove onboarding, configuration validation, priority support, and live chat with xyOps engineers.
+</Note>
+
+## Prerequisites
+
+Before you begin:
+
+<Card title="Critical requirement" icon="triangle-exclamation">
+The server or container running xyOps **must be addressable on your network by its hostname**. Worker servers connect to the conductor by hostname, so it must resolve to a reachable IP address.
+
+With Docker, set the **container hostname** to something that resolves on your network.
+</Card>
+
+## Docker deployment
+
+### Quick-start command
+
+Deploy xyOps with a single Docker command:
+
+```bash Docker
+docker run \
+  --detach \
+  --init \
+  --name "xyops01" \
+  --hostname "xyops01" \
+  --restart unless-stopped \
+  -v xy-data:/opt/xyops/data \
+  -v /var/run/docker.sock:/var/run/docker.sock \
+  -e XYOPS_xysat_local="true" \
+  -e TZ="America/Los_Angeles" \
+  -p 5522:5522 \
+  -p 5523:5523 \
+  ghcr.io/pixlcore/xyops:latest
+```
+
+<Warning>
+**Change the hostname** from `xyops01` to something that resolves on your network. Without this, many features will not work properly.
+</Warning>
+
+### Docker Compose deployment
+
+For production environments, use Docker Compose:
+
+```yaml docker-compose.yml
+services:
+  xyops01:
+    image: ghcr.io/pixlcore/xyops:latest
+    container_name: xyops01
+    hostname: xyops01  # Change this to your actual hostname
+
+    init: true
+    restart: unless-stopped
+
+    environment:
+      XYOPS_xysat_local: "true"
+      TZ: America/Los_Angeles
+
+    volumes:
+      - xy-data:/opt/xyops/data
+      - /local/path/to/xyops-conf:/opt/xyops/conf
+      - /var/run/docker.sock:/var/run/docker.sock
+
+    ports:
+      - "5522:5522"
+      - "5523:5523"
+
+volumes:
+  xy-data:
+```
+
+<Tip>
+Change `/local/path/to/xyops-conf` to a suitable location on the host machine. xyOps will automatically populate this directory with default configuration files on first launch.
+</Tip>
+
+### What's included
+
+After starting the container:
+
+- **Web interface**: Access at `http://localhost:5522` (HTTP) or `https://localhost:5523` (HTTPS)
+- **Default credentials**: Username `admin`, password `admin`
+- **Data persistence**: Docker volume `xy-data` stores the database (SQLite + filesystem by default)
+- **Self-signed certificate**: HTTPS uses a self-signed cert (see [TLS configuration](#tls-configuration) below)
+
+<Warning>
+**Change the default admin password** immediately after first login. Also [rotate the secret key](#secret-key-rotation) if you plan to use the container long-term.
+</Warning>
+
+### Configuration directory
+
+The main configuration file is located at `/opt/xyops/conf/config.json`. UI-modified settings are saved to `/opt/xyops/conf/overrides.json`.
+
+To persist configuration across container restarts, bind mount the entire conf directory:
+
+```bash
+-v /local/path/to/xyops-conf:/opt/xyops/conf
+```
+
+xyOps will copy default configuration files on first launch.
+
+[Full configuration reference](/configuration)
+
+## Worker server setup
+
+xyOps uses lightweight satellite workers (xySat) to execute jobs on your servers.
+
+### Adding workers via UI
+
+The easiest way to add servers:
+
+<Steps>
+  <Step title="Open the Servers page">
+    Click **Servers** in the sidebar, then **Add Server**.
+  </Step>
+
+  <Step title="Configure server options">
+    - **Label**: Optional friendly name
+    - **Icon**: Optional emoji or icon
+    - **Groups**: Assign to server groups or use automatic grouping
+    - **Enabled**: Start enabled (default)
+  </Step>
+
+  <Step title="Copy the install command">
+    Choose your target platform:
+
+    <CodeGroup>
+      ```bash Docker
+      docker run --detach --init --restart unless-stopped \
+        -v /var/run/docker.sock:/var/run/docker.sock \
+        -e XYOPS_setup="http://xyops01:5522/api/app/satellite/config?t=TOKEN" \
+        --name "xyops-worker" \
+        ghcr.io/pixlcore/xysat:latest
+      ```
+
+      ```bash Linux
+      curl -s "https://xyops01.mycompany.com/api/app/satellite/install?t=TOKEN" | sudo sh
+      ```
+
+      ```bash macOS
+      curl -s "https://xyops01.mycompany.com/api/app/satellite/install?t=TOKEN" | sudo sh
+      ```
+
+      ```powershell Windows
+      iex ((New-Object Net.WebClient).DownloadString('https://xyops01.mycompany.com/api/app/satellite/install?t=TOKEN'))
+      ```
+    </CodeGroup>
+
+    The token expires in 24 hours. For automated provisioning, see [Automated bootstrap](#automated-bootstrap) below.
+  </Step>
+
+  <Step title="Run the command on your server">
+    Execute the command on the target host. The installer:
+    - Authenticates with the conductor
+    - Installs xySat as a system service (systemd/launchd/Windows Service)
+    - Writes configuration
+    - Starts the agent
+
+    The server appears immediately in the UI and begins streaming metrics.
+  </Step>
+</Steps>
+
+### Automated bootstrap
+
+For autoscaling or ephemeral hosts:
+
+<Steps>
+  <Step title="Create an API key">
+    1. Go to **Settings** → **API Keys**
+    2. Create a new key with only the `add_servers` privilege
+    3. Copy the API key
+  </Step>
+
+  <Step title="Modify the install command">
+    Replace the temporary token with your API key:
+
+    ```bash Linux/macOS
+    curl -s "https://xyops01.mycompany.com/api/app/satellite/install?t=YOUR_API_KEY" | sudo sh
+    ```
+
+    For Docker workers:
+
+    ```yaml docker-compose.yml
+    services:
+      worker1:
+        image: ghcr.io/pixlcore/xysat:latest
+        init: true
+        restart: unless-stopped
+        volumes:
+          - /var/run/docker.sock:/var/run/docker.sock
+        environment:
+          XYOPS_setup: http://xyops01:5522/api/app/satellite/config?t=YOUR_API_KEY
+
+      worker2:
+        image: ghcr.io/pixlcore/xysat:latest
+        init: true
+        restart: unless-stopped
+        volumes:
+          - /var/run/docker.sock:/var/run/docker.sock
+        environment:
+          XYOPS_setup: http://xyops01:5522/api/app/satellite/config?t=YOUR_API_KEY
+    ```
+
+    All workers can use the same API key. Each request generates a unique server ID and permanent auth token.
+  </Step>
+
+  <Step title="Add to provisioning scripts">
+    Include the command in your cloud-init, AMI, Packer template, or custom init scripts.
+
+    <Tip>
+    Wait for networking to be fully up before running the bootstrap command.
+    </Tip>
+  </Step>
+</Steps>
+
+## TLS configuration
+
+xyOps supports TLS certificates via the built-in web server.
+
+### Let's Encrypt / ACME
+
+The xyOps web server ([pixl-server-web](https://github.com/jhuckaby/pixl-server-web)) supports automatic Let's Encrypt certificate provisioning.
+
+[Let's Encrypt setup guide](https://github.com/jhuckaby/pixl-server-web#lets-encrypt--acme-tls-certificates)
+
+### Custom certificates
+
+To use your own certificates:
+
+1. Edit `/opt/xyops/conf/config.json`:
+
+```json config.json
+{
+  "WebServer": {
+    "https": true,
+    "https_port": 5523,
+    "https_cert_file": "/path/to/cert.pem",
+    "https_key_file": "/path/to/key.pem"
+  }
+}
+```
+
+2. Restart xyOps:
+
+```bash
+docker restart xyops01
+```
+
+### Reverse proxy
+
+Alternatively, use a reverse proxy (Nginx, Caddy, Traefik) to handle TLS termination. See [Multi-conductor with Nginx](#multi-conductor-with-nginx) below for a full example.
+
+## Storage backends
+
+The default storage engine is a hybrid of SQLite (for data) and the filesystem (for files). For production or multi-conductor setups, use external storage.
+
+### MinIO (S3-compatible)
+
+<Warning>
+As of February 2026, MinIO's open-source repository has been archived. The Chainguard Docker images still work, but we're evaluating [RustFS](#rustfs) as a replacement.
+</Warning>
+
+<Steps>
+  <Step title="Create a MinIO container">
+    ```bash
+    docker volume create minio-data
+    docker run --detach --name minio \
+      -p 9000:9000 -p 9001:9001 \
+      -v minio-data:/data \
+      cgr.dev/chainguard/minio:latest server /data --console-address ":9001"
+    ```
+
+    <Tip>
+    If running xyOps and MinIO in separate containers on the same host, create a Docker network and add both containers to it.
+    </Tip>
+  </Step>
+
+  <Step title="Configure MinIO">
+    1. Open `http://MINIO_HOSTNAME:9001` in your browser
+    2. Log in with default credentials: `minioadmin` / `minioadmin`
+    3. Create a new bucket (e.g., `xydata`)
+    4. Create access credentials
+  </Step>
+
+  <Step title="Configure xyOps">
+    Export your data from the System tab (if migrating), then shut down xyOps.
+
+    Edit `/opt/xyops/conf/config.json`:
+
+    ```json config.json
+    {
+      "Storage": {
+        "engine": "S3"
+      },
+      "AWS": {
+        "endpoint": "http://MINIO_HOSTNAME:9000",
+        "endpointPrefix": false,
+        "forcePathStyle": true,
+        "hostPrefixEnabled": false,
+        "region": "us-west-1",
+        "credentials": {
+          "accessKeyId": "YOUR_MINIO_USERNAME",
+          "secretAccessKey": "YOUR_MINIO_PASSWORD"
+        }
+      },
+      "S3": {
+        "connectTimeout": 5000,
+        "socketTimeout": 5000,
+        "maxAttempts": 50,
+        "keyPrefix": "",
+        "fileExtensions": true,
+        "params": {
+          "Bucket": "YOUR_MINIO_BUCKET_ID"
+        },
+        "cache": {
+          "enabled": true,
+          "maxItems": 100000,
+          "maxBytes": 104857600
+        }
+      }
+    }
+    ```
+  </Step>
+
+  <Step title="Start xyOps">
+    Restart xyOps. It will create default records on first launch. Re-import your data from the System tab to restore everything.
+  </Step>
+</Steps>
+
+### RustFS
+
+[RustFS](https://rustfs.com/) is an open-source S3-compatible storage system (currently in alpha).
+
+<Steps>
+  <Step title="Create a RustFS container">
+    ```bash
+    docker volume create rustfs-data
+    docker run -d --name rustfs \
+      -p 9000:9000 -p 9001:9001 \
+      -v rustfs-data:/data \
+      rustfs/rustfs:latest
+    ```
+  </Step>
+
+  <Step title="Configure RustFS">
+    1. Open `http://RUSTFS_HOSTNAME:9001`
+    2. Log in with `rustfsadmin` / `rustfsadmin`
+    3. Create a bucket (e.g., `xydata`)
+    4. Create an access key and save both the key and secret
+  </Step>
+
+  <Step title="Configure xyOps">
+    Edit `/opt/xyops/conf/config.json` with the same structure as MinIO, replacing hostnames and credentials:
+
+    ```json config.json
+    {
+      "AWS": {
+        "endpoint": "http://RUSTFS_HOSTNAME:9000",
+        "credentials": {
+          "accessKeyId": "YOUR_RUSTFS_ACCESS_KEY",
+          "secretAccessKey": "YOUR_RUSTFS_SECRET_KEY"
+        }
+      },
+      "S3": {
+        "params": {
+          "Bucket": "YOUR_RUSTFS_BUCKET_ID"
+        }
+      }
+    }
+    ```
+  </Step>
+</Steps>
+
+### AWS S3
+
+For AWS S3, configure the `AWS` and `S3` objects in `config.json`:
+
+```json config.json
+{
+  "Storage": {
+    "engine": "S3"
+  },
+  "AWS": {
+    "region": "us-east-1",
+    "credentials": {
+      "accessKeyId": "YOUR_AWS_ACCESS_KEY",
+      "secretAccessKey": "YOUR_AWS_SECRET_KEY"
+    }
+  },
+  "S3": {
+    "params": {
+      "Bucket": "your-bucket-name"
+    }
+  }
+}
+```
+
+[Storage engine documentation](https://github.com/jhuckaby/pixl-server-storage#engines)
+
+## Multi-conductor with Nginx
+
+For high availability, deploy multiple conductor servers with Nginx as a load balancer.
+
+### Prerequisites
+
+- **External storage**: Multi-conductor requires S3, MinIO, or another shared storage backend
+- **Custom domain**: e.g., `xyops.yourcompany.com` for user-facing access
+- **TLS certificates**: Ready to mount into Nginx
+
+### Architecture
+
+- **User-facing domain**: `xyops.yourcompany.com` (routes to Nginx)
+- **Conductor domains**: `xyops01.yourcompany.com`, `xyops02.yourcompany.com` (internal)
+- **Worker connections**: Workers connect directly to conductors (not through Nginx) for better performance
+
+### Nginx deployment
+
+<Steps>
+  <Step title="Deploy Nginx with health check">
+    ```bash Docker
+    docker run \
+      --detach \
+      --init \
+      --name xyops-nginx \
+      -e XYOPS_masters="xyops01.yourcompany.com,xyops02.yourcompany.com" \
+      -e XYOPS_port="5522" \
+      -v "$(pwd)/tls.crt:/etc/tls.crt:ro" \
+      -v "$(pwd)/tls.key:/etc/tls.key:ro" \
+      -p 443:443 \
+      ghcr.io/pixlcore/xyops-nginx:latest
+    ```
+
+    Docker Compose:
+
+    ```yaml docker-compose.yml
+    services:
+      nginx:
+        image: ghcr.io/pixlcore/xyops-nginx:latest
+        init: true
+        environment:
+          XYOPS_masters: xyops01.yourcompany.com,xyops02.yourcompany.com
+          XYOPS_port: 5522
+        volumes:
+          - "./tls.crt:/etc/tls.crt:ro"
+          - "./tls.key:/etc/tls.key:ro"
+        ports:
+          - "443:443"
+    ```
+
+    The image includes the [xyOps Health Check](https://github.com/pixlcore/xyops-healthcheck) daemon, which monitors conductor status and dynamically reconfigures Nginx to route to the current primary.
+  </Step>
+
+  <Step title="Deploy conductor servers">
+    ```bash Docker
+    docker run \
+      --detach \
+      --init \
+      --name xyops1 \
+      --hostname xyops01.yourcompany.com \
+      --restart unless-stopped \
+      -e XYOPS_masters="xyops01.yourcompany.com,xyops02.yourcompany.com" \
+      -e TZ="America/Los_Angeles" \
+      -v "/local/path/to/xyops-conf:/opt/xyops/conf" \
+      -v "/var/run/docker.sock:/var/run/docker.sock" \
+      -p 5522:5522 \
+      -p 5523:5523 \
+      ghcr.io/pixlcore/xyops:latest
+    ```
+
+    Docker Compose:
+
+    ```yaml docker-compose.yml
+    services:
+      xyops1:
+        image: ghcr.io/pixlcore/xyops:latest
+        hostname: xyops01.yourcompany.com  # Change per conductor
+        init: true
+        environment:
+          XYOPS_masters: xyops01.yourcompany.com,xyops02.yourcompany.com
+          TZ: America/Los_Angeles
+        volumes:
+          - "/local/path/to/xyops-conf:/opt/xyops/conf"
+          - "/var/run/docker.sock:/var/run/docker.sock"
+        ports:
+          - "5522:5522"
+          - "5523:5523"
+    ```
+
+    Duplicate for additional conductors, changing the hostname each time.
+  </Step>
+
+  <Step title="Configure shared storage">
+    All conductors must share the same configuration and storage backend. See [Storage backends](#storage-backends) above.
+  </Step>
+</Steps>
+
+## Secret key rotation
+
+xyOps uses a single secret key to encrypt secrets, sign tokens, and authenticate workers.
+
+### Rotation process
+
+1. Go to **System** → **Key Rotation**
+2. Click **Start Rotation**
+3. The system:
+   - Pauses the scheduler
+   - Flushes queued jobs and aborts active jobs
+   - Generates a new key
+   - Re-encrypts all stored secrets
+   - Re-authenticates all worker servers
+   - Distributes the new key to backup conductors
+   - Writes the key to `/opt/xyops/conf/overrides.json`
+4. Resume the scheduler (click the **Paused** icon in the header)
+
+<Warning>
+**Before rotation**, ensure all conductors and workers are online. Offline nodes will not receive the new key automatically and will require manual recovery.
+</Warning>
+
+### Offline recovery
+
+If a worker or conductor was offline during rotation:
+
+<AccordionGroup>
+  <Accordion title="Re-authenticate an offline worker" icon="server">
+    Compute a new auth token:
+
+    ```bash
+    printf "%s" "SERVER_IDSECRET_KEY" | openssl dgst -sha256 -r | awk '{print $1}'
+    ```
+
+    - `SERVER_ID`: Alphanumeric ID from `/opt/xyops/satellite/config.json`
+    - `SECRET_KEY`: Current key from the primary conductor at `/opt/xyops/conf/overrides.json`
+
+    Edit `/opt/xyops/satellite/config.json` on the worker and set `auth_token` to the computed SHA-256 hex. The satellite will auto-reload within ~30 seconds.
+  </Accordion>
+
+  <Accordion title="Update an offline conductor" icon="layer-group">
+    SSH to the offline conductor and edit `/opt/xyops/conf/overrides.json`. Set `secret_key` to the new key from the primary conductor. Restart the conductor service.
+  </Accordion>
+</AccordionGroup>
+
+[Full secret key rotation documentation](https://docs.xyops.io/self-hosting#secret-key-rotation)
+
+## Environment variables
+
+xyOps supports environment variable overrides for configuration. Use the format `XYOPS_key` where `key` is a JSON property path.
+
+### Common overrides
+
+| Variable | Example Value | Description |
+|----------|---------------|-------------|
+| `XYOPS_foreground` | `true` | Run in foreground (no daemon fork) |
+| `XYOPS_echo` | `true` | Echo event log to STDOUT |
+| `XYOPS_color` | `true` | Color-coded log output |
+| `XYOPS_base_app_url` | `http://xyops.yourcompany.com` | Override base app URL |
+| `XYOPS_WebServer__port` | `80` | Override HTTP port |
+| `XYOPS_WebServer__https_port` | `443` | Override HTTPS port |
+| `XYOPS_Storage__Filesystem__base_dir` | `/data/xyops` | Override storage directory |
+
+For nested properties, use double underscores (`__`) as separators.
+
+[Full environment variable reference](/configuration#environment-variables)
+
+## Daily backups
+
+Generate daily backups using the API:
+
+<Steps>
+  <Step title="Create an API key">
+    Create an API key with the `bulk_export` privilege.
+  </Step>
+
+  <Step title="Schedule a backup job">
+    ```bash
+    curl -X POST "https://xyops.yourcompany.com/api/app/admin_export_data" \
+      -H "X-API-Key: YOUR_API_KEY_HERE" \
+      -H "Content-Type: application/json" \
+      -d '{"lists":"all","indexes":["tickets"]}' \
+      -O -J
+    ```
+
+    This saves a `.txt.gz` file with the pattern:
+    ```
+    xyops-data-export-YYYY-MM-DD-UNIQUEID.txt.gz
+    ```
+  </Step>
+
+  <Step title="Full backup (optional)">
+    For a complete backup including job history:
+
+    ```bash
+    curl -X POST "https://xyops.yourcompany.com/api/app/admin_export_data" \
+      -H "X-API-Key: YOUR_API_KEY_HERE" \
+      -H "Content-Type: application/json" \
+      -d '{"lists":"all","indexes":"all","extras":"all"}' \
+      -O -J
+    ```
+
+    <Warning>
+    Full backups can be very large and take significant time depending on database size.
+    </Warning>
+  </Step>
+</Steps>
+
+[Backup API documentation](/api/overview)
+
+## Next steps
+
+<CardGroup cols={2}>
+  <Card title="Configuration reference" icon="gear" href="/configuration">
+    Deep dive into all configuration options, logging, maintenance schedules, and advanced settings.
+  </Card>
+
+  <Card title="Scaling guide" icon="arrows-up-to-line" href="/scaling">
+    Best practices for running xyOps at scale: hardware sizing, caching, multi-conductor setup, and security checklists.
+  </Card>
+
+  <Card title="CLI tools" icon="terminal" href="/cli">
+    Command-line utilities for service control, database management, and admin operations.
+  </Card>
+
+  <Card title="Air-gapped mode" icon="shield" href="/configuration#airgap-mode">
+    Configure xyOps for air-gapped environments with IP whitelisting and offline software upgrades.
+  </Card>
+</CardGroup>

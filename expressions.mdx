@@ -1,0 +1,504 @@
+---
+title: Expression Language
+description: JEXL-based expression syntax with custom helper functions for monitors, alerts, and workflow control
+---
+
+xyOps uses a custom expression language built on [JEXL (JavaScript Expression Language)](https://www.npmjs.com/package/jexl) with custom helper functions and Mustache-style string interpolation.
+
+## Overview
+
+The xyOps Expression Format powers multiple subsystems:
+
+- **Monitor Expressions** - Define custom metrics from server data
+- **Alert Trigger Expressions** - Conditional logic for alert firing
+- **Alert Messages** - Dynamic message templates
+- **Plugin Parameters** - Runtime parameter expansion
+- **Workflow Decision Controllers** - Branch logic in workflows
+- **Workflow Split Controllers** - Fan-out patterns
+- **Web Hook Messages** - Dynamic webhook payloads
+- **Email Templates** - Personalized notifications
+
+<Note>
+  Expressions use JavaScript-style syntax with dot notation, array indexing, and standard operators.
+</Note>
+
+## Expression Examples
+
+<CodeGroup>
+  ```javascript Monitor Expression
+  // Extract memory RSS for ffmpeg processes
+  processes.list[.command == 'ffmpeg'].memRss
+  ```
+
+  ```javascript Alert Expression
+  // Trigger when load exceeds CPU cores + 1
+  monitors.load_avg >= (cpu.cores + 1)
+  ```
+
+  ```javascript Alert Message
+  // Dynamic message with formatting functions
+  Less than 5% of total memory is available ({{bytes(memory.available)}} of {{bytes(memory.total)}})
+  ```
+
+  ```javascript Workflow Decision
+  // Branch based on job result
+  job.code == 0
+  ```
+
+  ```javascript Array Filter
+  // Find high-memory processes
+  processes.list[.memRss > 1000000000]
+  ```
+</CodeGroup>
+
+## JEXL Syntax
+
+xyOps expressions support full JEXL syntax:
+
+### Object Traversal
+
+```javascript
+// Dot notation
+cpu.currentLoad
+
+// Deep paths
+processes.list[0].memRss
+
+// Dynamic access
+server[groupName]
+```
+
+### Array Operations
+
+```javascript
+// Filter arrays
+processes.list[.command == 'node']
+
+// Multiple filters
+processes.list[.command == 'node' && .memRss > 500000000]
+
+// Access by index
+processes.list[0].pid
+```
+
+### Operators
+
+<Accordion title="Arithmetic Operators">
+  ```javascript
+  memory.used + memory.cached
+  memory.total - memory.available
+  cpu.cores * 2
+  memory.used / memory.total
+  memory.usedPercent % 10
+  ```
+</Accordion>
+
+<Accordion title="Comparison Operators">
+  ```javascript
+  cpu.currentLoad > 80
+  memory.available < 1000000000
+  monitors.load_avg >= cpu.cores
+  processes.list.length <= 100
+  job.code == 0
+  status != 'running'
+  ```
+</Accordion>
+
+<Accordion title="Logical Operators">
+  ```javascript
+  // AND
+  cpu.currentLoad > 80 && memory.usedPercent > 90
+
+  // OR
+  job.code == 1 || job.code == 2
+
+  // NOT
+  !alert.cleared
+  ```
+</Accordion>
+
+<Accordion title="Ternary Operator">
+  ```javascript
+  job.code == 0 ? 'Success' : 'Failed'
+  cpu.cores > 4 ? 'high' : 'low'
+  ```
+</Accordion>
+
+## Custom Helper Functions
+
+xyOps extends JEXL with custom functions for common operations:
+
+### Math and Array Functions
+
+<ParamField path="min" type="function">
+  Returns the minimum value.
+
+  ```javascript
+  min(4, 5) == 4
+  min(cpu.load1, cpu.load5, cpu.load15)
+  ```
+</ParamField>
+
+<ParamField path="max" type="function">
+  Returns the maximum value.
+
+  ```javascript
+  max(4, 5) == 5
+  max(memory.used, memory.cached)
+  ```
+</ParamField>
+
+<ParamField path="floor" type="function">
+  Rounds down to nearest integer. See [Math.floor](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Math/floor).
+
+  ```javascript
+  floor(1.9) == 1
+  floor(cpu.currentLoad)
+  ```
+</ParamField>
+
+<ParamField path="ceil" type="function">
+  Rounds up to nearest integer. See [Math.ceil](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Math/ceil).
+
+  ```javascript
+  ceil(1.1) == 2
+  ceil(memory.usedPercent)
+  ```
+</ParamField>
+
+<ParamField path="round" type="function">
+  Rounds to nearest integer. See [Math.round](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Math/round).
+
+  ```javascript
+  round(1.5) == 2
+  round(cpu.currentLoad)
+  ```
+</ParamField>
+
+<ParamField path="clamp" type="function">
+  Clamps a value between min and max.
+
+  ```javascript
+  clamp(50, 0, 100) == 50
+  clamp(150, 0, 100) == 100
+  clamp(cpu.currentLoad, 0, 100)
+  ```
+</ParamField>
+
+<ParamField path="count" type="function">
+  Returns the number of items in an array.
+
+  ```javascript
+  count(processes.list)
+  count(servers.active)
+  ```
+
+  <Note>
+    Use `count()` instead of `.length` in JEXL expressions.
+  </Note>
+</ParamField>
+
+<ParamField path="find" type="function">
+  Finds objects in an array using property and substring match.
+
+  ```javascript
+  find(processes.list, 'command', 'node')
+  find(servers, 'hostname', 'prod')
+  ```
+</ParamField>
+
+<ParamField path="includes" type="function">
+  Checks if string contains substring or array contains element.
+
+  ```javascript
+  includes('hello world', 'world') == true
+  includes(tags, 'production')
+  ```
+</ParamField>
+
+### String Formatting Functions
+
+<ParamField path="bytes" type="function">
+  Formats byte count as human-readable size.
+
+  ```javascript
+  bytes(1048576) == "1 MB"
+  bytes(memory.total)
+  ```
+
+  Examples:
+  - `bytes(1024)` → `"1 KB"`
+  - `bytes(1073741824)` → `"1 GB"`
+  - `bytes(memory.available)` → `"4.2 GB"`
+</ParamField>
+
+<ParamField path="number" type="function">
+  Formats number with locale-specific separators.
+
+  ```javascript
+  number(1048576) == "1,048,576"
+  number(processes.list.length)
+  ```
+</ParamField>
+
+<ParamField path="pct" type="function">
+  Formats percentage given value and maximum.
+
+  ```javascript
+  pct(0.5, 1.0) == "50%"
+  pct(memory.used, memory.total)
+  ```
+</ParamField>
+
+<ParamField path="integer" type="function">
+  Extracts integer from string.
+
+  ```javascript
+  integer("123abc") == 123
+  integer("42.7") == 42
+  ```
+</ParamField>
+
+<ParamField path="float" type="function">
+  Shortens float to 2 decimal places.
+
+  ```javascript
+  float(1.33333333) == "1.33"
+  float(cpu.currentLoad)
+  ```
+</ParamField>
+
+<ParamField path="encode" type="function">
+  URL-encodes a string. See [encodeURIComponent](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/encodeURIComponent).
+
+  ```javascript
+  encode("hello world") == "hello%20world"
+  encode(alert.message)
+  ```
+</ParamField>
+
+<ParamField path="stringify" type="function">
+  Serializes object to JSON string. See [JSON.stringify](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/JSON/stringify).
+
+  ```javascript
+  stringify({a: 1, b: 2}) == "{\"a\":1,\"b\":2}"
+  stringify(job.params)
+  ```
+</ParamField>
+
+## Mustache String Interpolation
+
+Alert messages and templates support `{{ }}` style interpolation:
+
+```javascript
+// Alert message template
+Server {{server.hostname}} has {{pct(memory.used, memory.total)}} memory usage
+
+// With nested expressions
+{{bytes(memory.available)}} of {{bytes(memory.total)}} available
+
+// Job hook template
+Job {{job.id}} completed on {{nice_server}} with result: {{job.code}}
+```
+
+<Note>
+  Mustache syntax is only available in string contexts (messages, templates). Use regular JEXL syntax for conditional expressions.
+</Note>
+
+## Common Use Cases
+
+### Monitor Expressions
+
+Define custom metrics from server data:
+
+<CodeGroup>
+  ```javascript CPU Load per Core
+  cpu.avgLoad / cpu.cores
+  ```
+
+  ```javascript Memory Used Percentage
+  (memory.used / memory.total) * 100
+  ```
+
+  ```javascript Total Process Count
+  count(processes.list)
+  ```
+
+  ```javascript Specific Process Memory
+  processes.list[.command == 'postgres'].memRss
+  ```
+
+  ```javascript Disk Usage Percentage
+  filesystem.list[.mount == '/'].usePercent
+  ```
+</CodeGroup>
+
+### Alert Trigger Conditions
+
+Determine when alerts should fire:
+
+<CodeGroup>
+  ```javascript High CPU Load
+  monitors.load_avg >= (cpu.cores + 1)
+  ```
+
+  ```javascript Low Memory
+  memory.available < 536870912
+  ```
+
+  ```javascript Disk Nearly Full
+  filesystem.list[.mount == '/'].usePercent > 90
+  ```
+
+  ```javascript Process Not Running
+  count(processes.list[.command == 'nginx']) == 0
+  ```
+
+  ```javascript High Swap Usage
+  memory.swapUsed > (memory.swapTotal * 0.5)
+  ```
+</CodeGroup>
+
+### Alert Messages
+
+Generate dynamic, informative messages:
+
+```javascript
+// Memory alert
+Less than {{pct(memory.available, memory.total)}} memory available ({{bytes(memory.available)}} of {{bytes(memory.total)}})
+
+// CPU alert
+CPU load average ({{float(monitors.load_avg)}}) exceeds core count ({{cpu.cores}})
+
+// Disk alert
+Disk {{filesystem.mount}} is {{float(filesystem.usePercent)}}% full ({{bytes(filesystem.used)}} used)
+
+// Process alert
+Process {{process.command}} is using {{bytes(process.memRss)}} of memory
+```
+
+### Workflow Decisions
+
+Control workflow branching:
+
+<CodeGroup>
+  ```javascript Success Path
+  job.code == 0
+  ```
+
+  ```javascript Error Handling
+  job.code != 0 && job.code < 100
+  ```
+
+  ```javascript Data-Driven
+  job.params.environment == 'production'
+  ```
+
+  ```javascript Time-Based
+  job.elapsed > 300
+  ```
+</CodeGroup>
+
+## Data Context
+
+Expressions have access to different data contexts depending on where they're used:
+
+<Accordion title="Monitor Expressions">
+  Access to [ServerMonitorData](https://github.com/pixlcore/xyops/blob/main/docs/data.md#servermonitordata):
+  ```javascript
+  cpu.currentLoad
+  memory.available
+  processes.list
+  filesystem.list
+  network.interfaces
+  ```
+</Accordion>
+
+<Accordion title="Alert Expressions">
+  Access to server data plus monitor values:
+  ```javascript
+  monitors.cpu_usage
+  monitors.load_avg
+  monitors.memory_used
+  cpu.cores
+  memory.total
+  ```
+</Accordion>
+
+<Accordion title="Job Hook Data">
+  Access to [JobHookData](https://github.com/pixlcore/xyops/blob/main/docs/data.md#jobhookdata):
+  ```javascript
+  job.id
+  job.code
+  job.description
+  event.title
+  event.id
+  server.hostname
+  nice_server
+  links.job_details
+  ```
+</Accordion>
+
+<Accordion title="Alert Hook Data">
+  Access to [AlertHookData](https://github.com/pixlcore/xyops/blob/main/docs/data.md#alerthookdata):
+  ```javascript
+  alert.id
+  alert.message
+  def.title
+  def.expression
+  server.hostname
+  nice_server
+  links.alert_url
+  ```
+</Accordion>
+
+## Best Practices
+
+<Steps>
+  <Step title="Keep expressions simple">
+    Complex logic is harder to debug. Break down into smaller monitors when possible.
+
+    ```javascript
+    // Good
+    monitors.cpu_high && monitors.memory_high
+
+    // Less maintainable
+    (cpu.currentLoad > 80 && cpu.avgLoad > cpu.cores * 0.8) && (memory.usedPercent > 85 && memory.available < 1000000000)
+    ```
+  </Step>
+  <Step title="Use helper functions">
+    Leverage built-in formatters for readability:
+
+    ```javascript
+    // Good
+    bytes(memory.available)
+
+    // Bad
+    memory.available + ' bytes'
+    ```
+  </Step>
+  <Step title="Handle missing data">
+    Use defaults or conditional checks:
+
+    ```javascript
+    // Safe
+    count(processes.list[.command == 'nginx']) > 0
+
+    // May fail if processes undefined
+    processes.list[.command == 'nginx'].length > 0
+    ```
+  </Step>
+  <Step title="Test expressions">
+    Use the expression tester in the UI to validate before deploying.
+  </Step>
+</Steps>
+
+## References
+
+- [JEXL Documentation](https://www.npmjs.com/package/jexl)
+- [Monitor Expressions](/monitors#expressions)
+- [Alert Expressions](/alerts#alert-expressions)
+- [Alert Messages](/alerts#alert-messages)
+- [Workflow Controllers](/workflows#decision-controller)
+- [Plugin Macro Expansion](/plugins#macro-expansion)
+- 

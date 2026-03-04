@@ -1,0 +1,295 @@
+---
+title: Security
+description: Security practices, vulnerability disclosure, and reporting guidelines for xyOps
+---
+
+The xyOps team takes security very seriously. Due to the nature of how xyOps is installed on large server fleets, security is always a priority, and we aim to implement security by design.
+
+## Coordinated Vulnerability Disclosure
+
+xyOps follows the [coordinated vulnerability disclosure](https://en.wikipedia.org/wiki/Coordinated_vulnerability_disclosure) model when dealing with security vulnerabilities. This was previously known as responsible disclosure.
+
+<Note>
+We strongly urge anyone reporting vulnerabilities to xyOps or any other project to follow this model, as it is considered a best practice by many in the security industry.
+</Note>
+
+### Why Coordinated Disclosure?
+
+This process helps ensure that:
+- Users affected have an avenue to fix the issue as close to public disclosure as possible
+- The attack surface is not increased via improved attacker knowledge
+- Diligent administrators have time to patch before exploits become public
+
+## Reporting a Vulnerability
+
+<Warning>
+If you believe you have identified a security vulnerability or security-related bug with xyOps:
+
+- **Do NOT** open a public GitHub issue
+- **Do NOT** notify us in public forums
+- **Do NOT** disclose the issue to third parties
+
+Please make every effort to contact us privately using one of the methods below.
+</Warning>
+
+### Contact Options
+
+<Accordion title="GitHub Security Advisories (Recommended)">
+  Users can utilize GitHub's security vulnerability system to privately [report a vulnerability](https://github.com/pixlcore/xyops/security/advisories/new).
+  
+  **Best for**: Users who have a GitHub account
+  
+  **Process**:
+  1. Navigate to the security advisories page
+  2. Click "Report a vulnerability"
+  3. Fill in the details about the vulnerability
+  4. Submit the report
+</Accordion>
+
+<Accordion title="Email">
+  Users can utilize the [security@pixlcore.com](mailto:security@pixlcore.com) email address to privately report a vulnerability.
+  
+  **Best for**: Users who do not have a GitHub account
+  
+  **Access**: This email account is only accessible by members of the core team for the purpose of disclosing security vulnerabilities and issues within the xyOps codebase.
+  
+  **What to include**:
+  - Description of the vulnerability
+  - Steps to reproduce
+  - Potential impact
+  - Any proof-of-concept code (if applicable)
+  - Your contact information for follow-up
+</Accordion>
+
+## Disclosure Process
+
+Here's what happens when you report a security vulnerability:
+
+<Steps>
+  <Step title="Report Received">
+    The user privately reports a potential vulnerability.
+  </Step>
+  
+  <Step title="Acknowledgment">
+    The report is acknowledged as received.
+  </Step>
+  
+  <Step title="Initial Review">
+    The report is reviewed to ascertain if additional information is required. If so:
+    - The user is informed that additional information is needed
+    - The user privately adds the additional information
+    - The process continues with another review cycle
+  </Step>
+  
+  <Step title="Reproduction">
+    The vulnerability is reproduced by the team.
+  </Step>
+  
+  <Step title="Patch Development">
+    The vulnerability is patched, and if possible, the user reporting the bug is given access to:
+    - Fixed binary
+    - Docker image
+    - Git patch
+  </Step>
+  
+  <Step title="Verification">
+    The patch is confirmed to resolve the vulnerability.
+  </Step>
+  
+  <Step title="Release">
+    The fix is released and users are notified that they should update urgently.
+  </Step>
+  
+  <Step title="Public Disclosure">
+    The [security advisory](https://github.com/pixlcore/xyops/security/advisories) is published when (whichever happens sooner):
+    - The CVE details are published by [MITRE](https://www.mitre.org/), [NIST](https://www.nist.gov/), etc.
+    - Roughly 7 days after users have been notified the update is available
+  </Step>
+</Steps>
+
+## Credit and Recognition
+
+Users who report bugs will, at their discretion, be credited for the discovery.
+
+<Note>
+You do **not** have to be credited if you wish to remain anonymous.
+</Note>
+
+**Where credit is given**:
+- In the [security advisory](https://github.com/pixlcore/xyops/security/advisories)
+- In our documentation
+- In release notes
+
+## Security Best Practices
+
+When deploying xyOps, follow these security best practices:
+
+### Installation Security
+
+<Accordion title="Access Control">
+  - Use strong passwords for all user accounts
+  - Enable multi-factor authentication where possible
+  - Limit administrator privileges to necessary users only
+  - Regularly review and audit user access
+</Accordion>
+
+<Accordion title="Network Security">
+  - Use HTTPS/TLS for all web traffic
+  - Configure firewall rules to restrict access
+  - Use VPN or private networks for satellite connections
+  - Implement IP-based ACLs where appropriate
+</Accordion>
+
+<Accordion title="Secrets Management">
+  - Store credentials in the Secrets vault
+  - Never hardcode passwords in plugins or scripts
+  - Rotate credentials regularly
+  - Use environment variables for sensitive configuration
+</Accordion>
+
+### Configuration Security
+
+<Accordion title="Web Server">
+  - Enable HTTPS with valid TLS certificates
+  - Configure appropriate session timeouts
+  - Use secure cookie settings
+  - Implement rate limiting on API endpoints
+</Accordion>
+
+<Accordion title="Database">
+  - Use external storage (S3, MinIO) for production
+  - Encrypt data at rest where possible
+  - Implement regular backups
+  - Restrict database access to localhost where possible
+</Accordion>
+
+<Accordion title="API Keys">
+  - Use API keys instead of user credentials for automation
+  - Implement rate limiting on API keys
+  - Rotate API keys regularly
+  - Restrict API key privileges to minimum necessary
+</Accordion>
+
+### Plugin Security
+
+<Warning>
+Plugins execute with full system access on worker servers. Only install plugins from trusted sources.
+</Warning>
+
+<Accordion title="Plugin Vetting">
+  - Review plugin source code before installation
+  - Check plugin author reputation
+  - Verify plugin signatures where available
+  - Test plugins in a development environment first
+</Accordion>
+
+<Accordion title="Shell Plugin">
+  The Shell Plugin script parameter is administrator-locked by default. This means:
+  - Only administrators can modify shell scripts
+  - Non-admin users can run pre-approved scripts
+  - This prevents privilege escalation via script modification
+</Accordion>
+
+### Monitoring and Auditing
+
+<Accordion title="Activity Logging">
+  - Enable comprehensive activity logging
+  - Monitor for suspicious activity
+  - Review activity logs regularly
+  - Set up alerts for security-relevant events
+</Accordion>
+
+<Accordion title="Regular Updates">
+  - Subscribe to security advisories
+  - Apply security patches promptly
+  - Test updates in development before production
+  - Maintain an update schedule
+</Accordion>
+
+## Security Features
+
+xyOps includes several built-in security features:
+
+### Authentication
+
+- User authentication with password hashing
+- API key authentication for automation
+- SSO/SAML integration support
+- Session management with timeouts
+
+### Authorization
+
+- Role-based access control (privileges)
+- Category-based permissions
+- Parameter-level locking (admin-only fields)
+- API endpoint access control
+
+### Encryption
+
+- TLS/HTTPS support for web traffic
+- Encrypted WebSocket connections
+- Secret vault for credential storage
+- Secure cookie handling
+
+### Auditing
+
+- Comprehensive activity logging
+- User action tracking
+- API access logging
+- Job execution history
+
+## Common Security Questions
+
+<Accordion title="Should I run xyOps as root?">
+  No. It's recommended to run xyOps as a dedicated user with appropriate permissions. The installer sets up proper permissions automatically.
+</Accordion>
+
+<Accordion title="How should I handle database credentials?">
+  Store all credentials in the Secrets vault and reference them via environment variables or params. Never hardcode credentials in plugins or configuration.
+</Accordion>
+
+<Accordion title="Can I use xyOps in a zero-trust environment?">
+  Yes. xyOps supports:
+  - Mutual TLS authentication
+  - IP-based ACLs
+  - SSO integration
+  - API key authentication
+  
+  Configure these features according to your security requirements.
+</Accordion>
+
+<Accordion title="How do I secure satellite communications?">
+  - Use TLS for WebSocket connections
+  - Implement network segmentation
+  - Use VPNs or private networks
+  - Configure firewall rules to restrict access
+</Accordion>
+
+## Security Compliance
+
+xyOps can be configured to meet various compliance requirements:
+
+- **Audit Logging**: Comprehensive activity logs for compliance tracking
+- **Access Control**: Granular permissions and role-based access
+- **Encryption**: TLS/HTTPS support for data in transit
+- **Secrets Management**: Secure vault for credential storage
+- **Regular Updates**: Active maintenance and security patching
+
+<Tip>
+For specific compliance requirements (SOC 2, HIPAA, etc.), consult with your security team to configure xyOps appropriately.
+</Tip>
+
+## Additional Resources
+
+- [Security Advisories](https://github.com/pixlcore/xyops/security/advisories)
+- [Governance Model](/governance)
+- [Development Guide](/development)
+- [Contributing Guide](/contributing)
+
+## Contact
+
+For security-related inquiries:
+
+- **Security vulnerabilities**: [security@pixlcore.com](mailto:security@pixlcore.com)
+- **General security questions**: [GitHub Discussions](https://github.com/pixlcore/xyops/discussions)
+- **Enterprise security consulting**: Contact via [xyops.io](https://xyops.io)

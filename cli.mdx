@@ -1,0 +1,460 @@
+---
+title: Command Line Interface
+description: Complete reference for xyOps CLI tools including service control, database access, and administrative utilities
+---
+
+xyOps provides a comprehensive set of command-line tools for service management, database operations, and administrative tasks.
+
+## Control Script
+
+The main control script manages the xyOps service lifecycle:
+
+```bash
+/opt/xyops/bin/control.sh [COMMAND]
+```
+
+### Available Commands
+
+<Accordion title="start">
+  Starts xyOps in daemon mode.
+
+  ```bash
+  /opt/xyops/bin/control.sh start
+  ```
+
+  The process runs in the background with output logged to `logs/xyops.pid`.
+</Accordion>
+
+<Accordion title="stop">
+  Stops the xyOps daemon and waits for graceful exit.
+
+  ```bash
+  /opt/xyops/bin/control.sh stop
+  ```
+
+  Sends SIGTERM and waits for the process to exit cleanly.
+</Accordion>
+
+<Accordion title="restart">
+  Performs a full restart (stop + start).
+
+  ```bash
+  /opt/xyops/bin/control.sh restart
+  ```
+
+  Equivalent to calling `stop` then `start` in sequence.
+</Accordion>
+
+<Accordion title="status">
+  Checks whether xyOps is currently running.
+
+  ```bash
+  /opt/xyops/bin/control.sh status
+  ```
+
+  Example output:
+  ```
+  status: xyOps Server running (pid 12345)
+  ```
+</Accordion>
+
+<Accordion title="debug">
+  Starts xyOps in debug mode (foreground with verbose logging).
+
+  ```bash
+  /opt/xyops/bin/control.sh debug
+  ```
+
+  Runs with:
+  - `--debug` flag
+  - `--debug_level 9` (maximum verbosity)
+  - `--trace-warnings`
+  - Interactive REPL
+  - Colored console output
+</Accordion>
+
+<Accordion title="admin">
+  Creates an emergency admin account.
+
+  ```bash
+  /opt/xyops/bin/control.sh admin USERNAME PASSWORD
+  ```
+
+  See [Recover Admin Access](#recover-admin-access) below.
+</Accordion>
+
+<Accordion title="grant">
+  Manually grants a privilege to a user.
+
+  ```bash
+  /opt/xyops/bin/control.sh grant USERNAME PRIVILEGE_ID
+  ```
+
+  Example:
+  ```bash
+  /opt/xyops/bin/control.sh grant johndoe admin
+  ```
+</Accordion>
+
+<Accordion title="revoke">
+  Manually revokes a privilege from a user.
+
+  ```bash
+  /opt/xyops/bin/control.sh revoke USERNAME PRIVILEGE_ID
+  ```
+
+  Example:
+  ```bash
+  /opt/xyops/bin/control.sh revoke johndoe create_events
+  ```
+</Accordion>
+
+<Accordion title="upgrade">
+  Upgrades xyOps to the latest stable release or specified version.
+
+  ```bash
+  # Upgrade to latest stable
+  /opt/xyops/bin/control.sh upgrade
+
+  # Upgrade to specific version
+  /opt/xyops/bin/control.sh upgrade 1.0.4
+
+  # Upgrade to HEAD (bleeding edge - use with caution)
+  /opt/xyops/bin/control.sh upgrade HEAD
+  ```
+
+  See [Upgrading xyOps](#upgrading-xyops) below.
+</Accordion>
+
+<Accordion title="version">
+  Outputs the current xyOps package version.
+
+  ```bash
+  /opt/xyops/bin/control.sh version
+  ```
+
+  Example output:
+  ```
+  1.0.3
+  ```
+</Accordion>
+
+## Service Management
+
+### Starting and Stopping
+
+<Steps>
+  <Step title="Start the service">
+    ```bash
+    /opt/xyops/bin/control.sh start
+    ```
+  </Step>
+  <Step title="Verify it's running">
+    ```bash
+    /opt/xyops/bin/control.sh status
+    ```
+  </Step>
+  <Step title="Stop when needed">
+    ```bash
+    /opt/xyops/bin/control.sh stop
+    ```
+  </Step>
+</Steps>
+
+### Systemd Integration
+
+Register xyOps as a system service for automatic startup on reboot:
+
+```bash
+cd /opt/xyops
+npm run boot
+```
+
+This uses [pixl-boot](https://github.com/jhuckaby/pixl-boot) to configure:
+- **Systemd** (if available)
+- **SysV Init** (fallback)
+- **launchd** (macOS)
+
+<Note>
+  Once registered with Systemd, use `systemctl` commands:
+  ```bash
+  sudo systemctl start xyops.service
+  sudo systemctl stop xyops.service
+  sudo systemctl status xyops.service
+  ```
+</Note>
+
+To unregister the startup service:
+
+```bash
+cd /opt/xyops
+npm run unboot
+```
+
+<Warning>
+  When xyOps starts on server boot, it typically lacks a proper `PATH` environment. Scripts relying on binaries in non-standard locations must redeclare `PATH` internally.
+</Warning>
+
+## Admin Operations
+
+### Recover Admin Access
+
+Lost access to your admin account? Create a temporary emergency admin:
+
+```bash
+/opt/xyops/bin/control.sh admin USERNAME PASSWORD
+```
+
+<Steps>
+  <Step title="Create emergency admin">
+    ```bash
+    /opt/xyops/bin/control.sh admin emergency MySecurePass123
+    ```
+  </Step>
+  <Step title="Login with new credentials">
+    Use the username and password to access the UI.
+  </Step>
+  <Step title="Create permanent admin account">
+    Create a proper admin account through the UI.
+  </Step>
+  <Step title="Delete emergency account">
+    Remove the emergency admin for security.
+  </Step>
+</Steps>
+
+<Warning>
+  - Emergency accounts don't appear in the main user list
+  - This is an emergency operation only - not for permanent users
+  - Does **not** work with SSO-enabled deployments
+</Warning>
+
+### Manage User Privileges
+
+Grant or revoke privileges via command line:
+
+```bash
+# Grant admin privilege
+/opt/xyops/bin/control.sh grant alice admin
+
+# Grant event creation
+/opt/xyops/bin/control.sh grant bob create_events
+
+# Revoke privilege
+/opt/xyops/bin/control.sh revoke bob create_events
+```
+
+Common privilege IDs:
+- `admin` - Full administrative access
+- `create_events` - Create new events
+- `edit_events` - Edit existing events
+- `run_jobs` - Run jobs manually
+- `create_tickets` - Create tickets
+- `edit_tickets` - Edit tickets
+
+## Upgrading xyOps
+
+The built-in upgrade command handles version updates:
+
+<Accordion title="Upgrade to Latest Stable">
+  ```bash
+  /opt/xyops/bin/control.sh upgrade
+  ```
+
+  - Downloads latest stable release from GitHub
+  - Preserves all data, users, and configuration
+  - Automatically restarts the service
+</Accordion>
+
+<Accordion title="Upgrade to Specific Version">
+  ```bash
+  /opt/xyops/bin/control.sh upgrade 1.0.4
+  ```
+
+  Can be used to upgrade or downgrade to any released version.
+</Accordion>
+
+<Accordion title="Upgrade to HEAD (Development)">
+  ```bash
+  /opt/xyops/bin/control.sh upgrade HEAD
+  ```
+
+  <Warning>
+    The HEAD version is for developers and beta-testers. It may contain bugs. Use at your own risk.
+  </Warning>
+</Accordion>
+
+**Multi-Server Clusters**: Repeat the upgrade command on each server in your cluster.
+
+## Database CLI
+
+Direct database access for debugging and troubleshooting:
+
+```bash
+/opt/xyops/bin/db-cli.js COMMAND INDEX ARG1 ARG2 ...
+```
+
+### Search Database Records
+
+Query any database index using [Unbase query syntax](https://github.com/jhuckaby/pixl-server-storage/blob/master/docs/Indexer.md#simple-queries):
+
+```bash
+# Search for open tickets
+/opt/xyops/bin/db-cli.js search tickets "status:open"
+
+# Search jobs with specific tags
+/opt/xyops/bin/db-cli.js search jobs "tags:production" --limit 50
+
+# Search with field selection
+/opt/xyops/bin/db-cli.js search jobs "result:error" \
+  --select id,event,result,code \
+  --limit 100
+```
+
+<Accordion title="Query Syntax Examples">
+  ```bash
+  # Status match
+  status:open
+
+  # Date range
+  created:>2024-01-01
+
+  # Multiple conditions
+  status:open assignee:alice
+
+  # Tag search
+  tags:production tags:critical
+
+  # Negative match
+  status:!closed
+
+  # Date comparison
+  due:<today
+  ```
+
+  See [Indexer Query Documentation](https://github.com/jhuckaby/pixl-server-storage/blob/master/docs/Indexer.md#simple-queries).
+</Accordion>
+
+### Get Single Record
+
+Fetch a specific record by ID:
+
+```bash
+# Get alert definition
+/opt/xyops/bin/db-cli.js get alerts "amg6sl6z0cc"
+
+# Get job record
+/opt/xyops/bin/db-cli.js get jobs "jmhzaot10tm"
+
+# Get ticket
+/opt/xyops/bin/db-cli.js get tickets "tmhzbmbagig"
+```
+
+Output is always in JSON format.
+
+### Common Database Indexes
+
+<CodeGroup>
+  ```bash Tickets
+  /opt/xyops/bin/db-cli.js search tickets "status:open"
+  ```
+
+  ```bash Jobs
+  /opt/xyops/bin/db-cli.js search jobs "result:error" --limit 50
+  ```
+
+  ```bash Alerts
+  /opt/xyops/bin/db-cli.js search alerts "*" --limit 10
+  ```
+
+  ```bash Servers
+  /opt/xyops/bin/db-cli.js search servers "*"
+  ```
+
+  ```bash Snapshots
+  /opt/xyops/bin/db-cli.js search snapshots "server:myserver"
+  ```
+
+  ```bash Activity Log
+  /opt/xyops/bin/db-cli.js search activity "username:admin" --limit 100
+  ```
+</CodeGroup>
+
+### Database Indexes Reference
+
+Available indexes defined in `/opt/xyops/internal/unbase.json`:
+
+| Index | Description |
+|-------|-------------|
+| `alerts` | Alert history records |
+| `jobs` | Job execution records |
+| `tickets` | Ticket system records |
+| `servers` | Server registration and state |
+| `snapshots` | System snapshot records |
+| `activity` | Activity log entries |
+
+## Storage CLI
+
+Low-level storage operations (advanced use):
+
+```bash
+/opt/xyops/bin/storage-cli.js [COMMAND] [ARGS]
+```
+
+This tool provides direct access to the [pixl-server-storage](https://github.com/jhuckaby/pixl-server-storage) layer.
+
+<Warning>
+  The storage CLI is a low-level developer tool. Incorrect usage can corrupt your database. Use the database CLI for normal operations.
+</Warning>
+
+## Environment Variables
+
+Control script behavior via environment variables:
+
+<ParamField path="NODE_MAX_MEMORY" type="number" default="4096">
+  Maximum Node.js heap size in MB.
+
+  ```bash
+  export NODE_MAX_MEMORY=8192
+  /opt/xyops/bin/control.sh start
+  ```
+</ParamField>
+
+<ParamField path="HOSTNAME" type="string">
+  Override system hostname detection.
+</ParamField>
+
+<ParamField path="PATH" type="string">
+  The control script augments PATH with common binary locations:
+  ```bash
+  /usr/bin:/bin:/usr/local/bin:/usr/sbin:/sbin:/usr/local/sbin
+  ```
+</ParamField>
+
+## Exit Codes
+
+The control script returns standard exit codes:
+
+| Code | Meaning |
+|------|----------|
+| `0` | Operation completed successfully |
+| `2` | Usage error (invalid command) |
+| `3` | Binary could not be started |
+| `4` | Binary could not be stopped |
+| `8` | Configuration syntax error |
+
+Use in scripts:
+
+```bash
+if /opt/xyops/bin/control.sh start; then
+  echo "Started successfully"
+else
+  echo "Failed to start (exit code: $?)"
+fi
+```
+
+## References
+
+- [pixl-boot Service Manager](https://github.com/jhuckaby/pixl-boot)
+- [Unbase Database System](https://github.com/jhuckaby/pixl-server-unbase)
+- [Query Syntax Documentation](https://github.com/jhuckaby/pixl-server-storage/blob/master/docs/Indexer.md)
+- [Storage Engine Documentation](https://github.com/jhuckaby/pixl-server-storage)

@@ -1,0 +1,460 @@
+---
+title: Configuration
+description: Complete reference for xyOps server configuration options, override layers, and environment variables
+---
+
+xyOps is configured primarily through JSON files with support for UI-based overrides and environment variable substitution.
+
+## Configuration Files
+
+xyOps uses a two-layer configuration system:
+
+<Steps>
+  <Step title="Base Configuration">
+    Primary configuration file:
+    ```
+    /opt/xyops/conf/config.json
+    ```
+    This file contains all default settings and is typically version-controlled.
+  </Step>
+  <Step title="Override Layer">
+    UI modifications are saved to:
+    ```
+    /opt/xyops/conf/overrides.json
+    ```
+    Settings in this file take precedence over `config.json`.
+  </Step>
+</Steps>
+
+<Note>
+  The override system allows you to modify settings via the web UI without editing the base config file. Changes persist across upgrades.
+</Note>
+
+## Global Settings
+
+### Application URLs and Paths
+
+<ParamField path="base_app_url" type="string" default="http://localhost:5522">
+  Base URL of your xyOps instance. Used to build fully-qualified links in emails, alerts, tickets, and web hooks.
+
+  ```json
+  "base_app_url": "https://xyops.yourcompany.com"
+  ```
+</ParamField>
+
+<ParamField path="secret_key" type="string" default="initial">
+  Shared secret for signing tokens, authenticating multi-conductor messages, and encrypting stored secrets.
+
+  <Warning>
+    Set this to a long random value in production. Rotate every few months for security.
+  </Warning>
+
+  ```json
+  "secret_key": "your-long-random-secret-here"
+  ```
+</ParamField>
+
+<ParamField path="temp_dir" type="string" default="temp">
+  Scratch directory for temporary files (plugin bundles, staging uploads). Relative to xyOps base directory.
+</ParamField>
+
+<ParamField path="pid_file" type="string" default="logs/xyops.pid">
+  Path to the main process PID file for start/stop tooling.
+</ParamField>
+
+### Logging Configuration
+
+<ParamField path="debug_level" type="number" default="5">
+  Verbosity level for the logger (1 = quiet, 10 = very verbose).
+</ParamField>
+
+<ParamField path="log_dir" type="string" default="logs">
+  Base directory for server logs and job logs. Example: `logs/Error.log`, `logs/jobs/ID.log`
+</ParamField>
+
+<ParamField path="log_filename" type="string" default="[component].log">
+  Filename pattern for core logger. Supports column placeholders like `[component]`.
+</ParamField>
+
+<ParamField path="log_columns" type="array" default='["hires_epoch", "date", "hostname", "pid", "component", "category", "code", "msg", "data"]'>
+  Controls which log columns are written and their order.
+</ParamField>
+
+<Accordion title="Log Archive Configuration">
+  <ParamField path="log_archive_path" type="string" default="logs/archives/[yyyy]/[mm]/[dd]/[filename]-[yyyy]-[mm]-[dd].log.gz">
+    Nightly log archive path pattern. Supports date/time placeholders.
+  </ParamField>
+
+  <ParamField path="log_archive_keep" type="string" default="30 days">
+    Retention period for log archives. Empty string keeps indefinitely.
+  </ParamField>
+
+  <ParamField path="log_archive_storage" type="object">
+    Archive logs to storage (S3) instead of local disk:
+
+    ```json
+    "log_archive_storage": {
+      "enabled": true,
+      "key_template": "logs/archives/[yyyy]/[mm]/[dd]/[filename]-[yyyy]-[mm]-[dd].log.gz",
+      "expiration": "1 year"
+    }
+    ```
+  </ParamField>
+</Accordion>
+
+### Timing and Scheduling
+
+<ParamField path="tick_precision_ms" type="number" default="50">
+  Internal timer precision in milliseconds. Lower values = more precise execution but higher idle CPU.
+</ParamField>
+
+<ParamField path="maintenance" type="string" default="04:00">
+  Daily maintenance schedule (HH:MM format, server local time) for DB trimming and log archival.
+</ParamField>
+
+<ParamField path="ttl" type="number" default="300">
+  Default HTTP cache TTL (seconds) for API responses and static resources.
+</ParamField>
+
+### WebSocket Settings
+
+<ParamField path="ping_freq_sec" type="number" default="5">
+  Interval for sending WebSocket pings to clients/workers (seconds).
+</ParamField>
+
+<ParamField path="ping_timeout_sec" type="number" default="30">
+  Maximum time without pong before socket timeout (seconds).
+</ParamField>
+
+## Job Configuration
+
+<ParamField path="max_jobs_per_min" type="number" default="100">
+  Global rate limit on job starts per minute. E-brake mechanism to prevent runaway workflows.
+</ParamField>
+
+<ParamField path="dead_job_timeout" type="number" default="120">
+  Seconds without updates before running job is considered dead and aborted.
+</ParamField>
+
+<ParamField path="job_env" type="object" default="{}">
+  Environment variables merged into every job process. Can be overridden per-job.
+
+  ```json
+  "job_env": {
+    "PATH": "/usr/local/bin:/usr/bin:/bin",
+    "LANG": "en_US.UTF-8"
+  }
+  ```
+</ParamField>
+
+<ParamField path="job_universal_actions" type="object">
+  Global actions executed when conditions are met. Organized by job type:
+
+  ```json
+  "job_universal_actions": {
+    "default": [
+      {
+        "enabled": true,
+        "hidden": false,
+        "condition": "error",
+        "type": "snapshot"
+      }
+    ],
+    "workflow": []
+  }
+  ```
+</ParamField>
+
+## Email Configuration
+
+<ParamField path="email_from" type="string" default="admin@localhost">
+  Sender email address for all outbound messages. Must be valid for most SMTP servers.
+</ParamField>
+
+<ParamField path="mail_settings" type="object">
+  Email transport configuration passed to [Nodemailer](https://nodemailer.com/).
+
+  <Accordion title="SMTP Examples">
+    **Basic SMTP:**
+    ```json
+    "mail_settings": {
+      "host": "localhost",
+      "port": 25
+    }
+    ```
+
+    **Authenticated SMTP (Fastmail):**
+    ```json
+    "mail_settings": {
+      "host": "smtp.fastmail.com",
+      "port": 465,
+      "auth": {
+        "user": "youremail@fastmail.com",
+        "pass": "YOUR_PASSWORD"
+      },
+      "secure": true
+    }
+    ```
+
+    **Local Sendmail:**
+    ```json
+    "mail_settings": {
+      "sendmail": true,
+      "newline": "unix",
+      "path": "/usr/sbin/sendmail"
+    }
+    ```
+  </Accordion>
+</ParamField>
+
+<ParamField path="email_format" type="string" default="html">
+  Email body format: `html` for styled emails, `text` for plain text.
+</ParamField>
+
+<ParamField path="email_logo" type="string" default="inline">
+  Logo handling: `link` (URL to logo), `inline` (attachment), or `none`.
+</ParamField>
+
+<ParamField path="max_emails_per_day" type="number" default="0">
+  Daily email cap across the app. 0 = no limit. Excess sends rejected with error.
+</ParamField>
+
+## Alert Configuration
+
+<ParamField path="stale_alert_timeout" type="number" default="90">
+  Seconds before stale alerts are cleared (when server disconnects with active alerts).
+</ParamField>
+
+<ParamField path="alert_universal_actions" type="array">
+  Actions automatically applied to **all** alerts:
+
+  ```json
+  "alert_universal_actions": [
+    {
+      "enabled": true,
+      "hidden": true,
+      "condition": "alert_new",
+      "type": "snapshot"
+    }
+  ]
+  ```
+</ParamField>
+
+## Display Formatting
+
+<ParamField path="hostname_display_strip" type="string" default="\\.[\\w\\-]+\\.\\w+$">
+  Regex removed from hostname endings for display (strips domain suffix).
+</ParamField>
+
+<ParamField path="ip_display_strip" type="string" default="^::ffff:">
+  Regex removed from IP addresses (strips IPv6 IPv4-mapped prefix).
+</ParamField>
+
+<ParamField path="search_file_regex" type="string" default="\\.(txt|log|csv|tsv|xml|json)(\\.gz)?$">
+  Limits which filenames are scanned by file search APIs.
+</ParamField>
+
+## Storage Backend
+
+xyOps uses [pixl-server-storage](https://github.com/jhuckaby/pixl-server-storage) for data persistence.
+
+<ParamField path="Storage.engine" type="string" default="Hybrid">
+  Storage engine selection. Options: `Hybrid`, `Filesystem`, `SQLite`, `S3`, `Redis`.
+
+  See [Storage Engines](https://github.com/jhuckaby/pixl-server-storage#engines).
+</ParamField>
+
+<Accordion title="Hybrid Engine Configuration">
+  Combines multiple backends for optimal performance:
+
+  ```json
+  "Storage": {
+    "engine": "Hybrid",
+    "Hybrid": {
+      "docEngine": "SQLite",
+      "binaryEngine": "Filesystem"
+    }
+  }
+  ```
+
+  Common patterns:
+  - SQLite for JSON + Filesystem for binaries (default)
+  - Redis for JSON + S3 for binaries (multi-conductor)
+</Accordion>
+
+<Accordion title="SQLite Configuration">
+  <ParamField path="Storage.SQLite.base_dir" type="string" default="data">
+    Base directory for SQLite database file.
+  </ParamField>
+
+  <ParamField path="Storage.SQLite.filename" type="string" default="sqlite.db">
+    Database filename.
+  </ParamField>
+
+  <ParamField path="Storage.SQLite.pragmas" type="object">
+    SQLite PRAGMA settings:
+
+    ```json
+    "pragmas": {
+      "auto_vacuum": 0,
+      "cache_size": -100000,
+      "journal_mode": "WAL"
+    }
+    ```
+  </ParamField>
+
+  <ParamField path="Storage.SQLite.backups" type="object">
+    Automated backup configuration:
+
+    ```json
+    "backups": {
+      "enabled": true,
+      "dir": "data/backups",
+      "filename": "backup-[yyyy]-[mm]-[dd]-[hh]-[mi]-[ss].db",
+      "compress": true,
+      "keep": 7
+    }
+    ```
+  </ParamField>
+</Accordion>
+
+<Accordion title="S3 Configuration">
+  <ParamField path="Storage.AWS.region" type="string" default="us-west-1">
+    AWS region for S3 backend.
+  </ParamField>
+
+  <ParamField path="Storage.AWS.credentials" type="object">
+    ```json
+    "credentials": {
+      "accessKeyId": "YOUR_ACCESS_KEY",
+      "secretAccessKey": "YOUR_SECRET_KEY"
+    }
+    ```
+  </ParamField>
+
+  <ParamField path="Storage.S3.params.Bucket" type="string">
+    S3 bucket name for storage.
+  </ParamField>
+
+  See [Amazon S3 Engine](https://github.com/jhuckaby/pixl-server-storage#amazon-s3).
+</Accordion>
+
+### Storage Cache Settings
+
+<ParamField path="Storage.{Engine}.cache.enabled" type="boolean" default="true">
+  Enable in-memory caching for storage operations.
+</ParamField>
+
+<ParamField path="Storage.{Engine}.cache.maxBytes" type="number" default="104857600">
+  Maximum cache size in bytes (~100 MB default).
+</ParamField>
+
+<ParamField path="Storage.{Engine}.cache.maxItems" type="number" default="100000">
+  Maximum number of cached items.
+</ParamField>
+
+## Web Server Configuration
+
+xyOps uses [pixl-server-web](https://github.com/jhuckaby/pixl-server-web) for HTTP/HTTPS.
+
+<ParamField path="WebServer.port" type="number" default="5522">
+  HTTP listener port.
+</ParamField>
+
+<ParamField path="WebServer.htdocs_dir" type="string" default="htdocs">
+  Base directory for static assets and web UI.
+</ParamField>
+
+<ParamField path="WebServer.max_upload_size" type="number" default="1073741824">
+  Maximum upload size in bytes (1 GB default).
+</ParamField>
+
+### HTTPS/TLS Configuration
+
+<ParamField path="WebServer.https" type="boolean" default="true">
+  Enable HTTPS support.
+</ParamField>
+
+<ParamField path="WebServer.https_port" type="number" default="5523">
+  HTTPS listener port.
+</ParamField>
+
+<ParamField path="WebServer.https_cert_file" type="string" default="conf/tls.crt">
+  TLS certificate file path.
+</ParamField>
+
+<ParamField path="WebServer.https_key_file" type="string" default="conf/tls.key">
+  TLS private key file path.
+</ParamField>
+
+<ParamField path="WebServer.https_force" type="boolean" default="false">
+  Force HTTP to redirect to HTTPS.
+</ParamField>
+
+### Security Settings
+
+<ParamField path="WebServer.whitelist" type="array" default="[]">
+  Client IPs/CIDRs explicitly allowed to access the webserver.
+
+  ```json
+  "whitelist": ["10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"]
+  ```
+</ParamField>
+
+<ParamField path="WebServer.blacklist" type="array" default="[]">
+  Client IPs/CIDRs explicitly denied.
+</ParamField>
+
+<ParamField path="WebServer.max_connections" type="number" default="2048">
+  Maximum concurrent socket connections.
+</ParamField>
+
+<ParamField path="WebServer.max_concurrent_requests" type="number" default="256">
+  Maximum concurrent requests.
+</ParamField>
+
+## Database Maintenance
+
+Configure retention limits to prevent unbounded growth:
+
+```json
+"db_maint": {
+  "jobs": { "max_rows": 1000000 },
+  "alerts": { "max_rows": 100000 },
+  "snapshots": { "max_rows": 100000 },
+  "activity": { "max_rows": 100000 },
+  "servers": { "max_rows": 10000 }
+}
+```
+
+Oldest records are pruned during nightly maintenance.
+
+## Environment Variable Overrides
+
+Many configuration options can be overridden via environment variables:
+
+<CodeGroup>
+  ```bash Shell
+  export NODE_MAX_MEMORY=8192
+  export XYOPS_base_app_url="https://xyops.example.com"
+  export XYOPS_debug_level=9
+  ```
+
+  ```yaml Docker Compose
+  services:
+    xyops:
+      environment:
+        - NODE_MAX_MEMORY=8192
+        - XYOPS_base_app_url=https://xyops.example.com
+        - XYOPS_debug_level=9
+  ```
+</CodeGroup>
+
+Prefix configuration paths with `XYOPS_` and use underscores for nested paths.
+
+## References
+
+- [pixl-server-storage Documentation](https://github.com/jhuckaby/pixl-server-storage)
+- [pixl-server-web Documentation](https://github.com/jhuckaby/pixl-server-web)
+- [Nodemailer SMTP Configuration](https://nodemailer.com/smtp/)
+- [System Hooks](/system-hooks)

@@ -1,0 +1,461 @@
+---
+title: Server Groups
+description: Organize servers into logical sets for targeting, monitoring, and automation
+---
+
+## Overview
+
+Server Groups let you organize multiple servers into logical collections and operate on them as a unit. Use groups to target events (run jobs against a group rather than specific hosts), aggregate monitoring views, provide default alert actions, and create group snapshots.
+
+<Note>
+A single server can belong to multiple groups, providing flexible organization across environments, roles, and regions.
+</Note>
+
+## Key Features
+
+<CardGroup cols={2}>
+  <Card title="Event Targeting" icon="crosshairs">
+    Run jobs against groups instead of individual servers using selection algorithms
+  </Card>
+  <Card title="Automatic Assignment" icon="wand-magic-sparkles">
+    Servers join groups automatically via hostname regex matching
+  </Card>
+  <Card title="Aggregated Views" icon="chart-line">
+    Monitor all group members with unified metrics and status dashboards
+  </Card>
+  <Card title="Default Alerts" icon="bell">
+    Configure alert actions that apply to all servers in the group
+  </Card>
+</CardGroup>
+
+## Creating Groups
+
+<Steps>
+  <Step title="Navigate to Groups">
+    Go to **Sidebar → Monitoring → Groups**
+  </Step>
+  
+  <Step title="Define Group Properties">
+    Click "New Group..." and configure:
+    
+    ```json
+    {
+      "id": "prod_web",
+      "title": "Production Web Servers",
+      "icon": "server",
+      "hostname_match": "^prod-web-\\d+$"
+    }
+    ```
+  </Step>
+  
+  <Step title="Set Alert Actions (Optional)">
+    Configure default actions for alerts on group members:
+    
+    ```json
+    "alert_actions": [
+      {
+        "enabled": true,
+        "condition": "alert_new",
+        "type": "email",
+        "users": ["ops"]
+      },
+      {
+        "enabled": true,
+        "condition": "alert_cleared",
+        "type": "web_hook",
+        "web_hook": "slack_ops"
+      }
+    ]
+    ```
+  </Step>
+  
+  <Step title="Save and Apply">
+    The group is created and hostname matching runs immediately
+  </Step>
+</Steps>
+
+## Group Membership
+
+Servers can join groups through automatic or manual assignment:
+
+### Automatic Assignment
+
+Groups use regular expressions to automatically match servers by hostname:
+
+```json Match All Production Servers
+{
+  "id": "production",
+  "title": "Production",
+  "hostname_match": "^prod-"
+}
+```
+
+```json Match Specific Pattern
+{
+  "id": "db_cluster",
+  "title": "Database Cluster",
+  "hostname_match": "^db-(primary|replica)-\\d+$"
+}
+```
+
+```json Match Everything
+{
+  "id": "all_servers",
+  "title": "All Servers",
+  "hostname_match": ".+"
+}
+```
+
+<Tip>
+Automatic assignment re-evaluates whenever:
+- A server connects or changes hostname
+- Group definitions are created, updated, or deleted
+</Tip>
+
+### Manual Assignment
+
+Override automatic assignment for specific servers:
+
+1. Open any Server page
+2. Click "Edit Server..."
+3. Set Groups explicitly
+4. Auto Group behavior is disabled for that server
+
+To restore automatic assignment:
+1. Clear the server's manual group list
+2. Re-enable Auto Group in the server editor
+
+<Warning>
+Manual assignment disables automatic hostname matching for that server.
+</Warning>
+
+## Event Targeting
+
+Target events at groups instead of individual servers for dynamic server selection:
+
+### Selection Algorithms
+
+<Tabs>
+  <Tab title="random">
+    Pick a random server from eligible group members.
+    
+    ```json
+    {
+      "targets": ["prod_web"],
+      "algo": "random"
+    }
+    ```
+    
+    Best for: Load distribution across identical servers
+  </Tab>
+  
+  <Tab title="round_robin">
+    Cycle through eligible servers, maintaining state across runs.
+    
+    ```json
+    {
+      "targets": ["prod_web"],
+      "algo": "round_robin"
+    }
+    ```
+    
+    Best for: Fair distribution over time
+  </Tab>
+  
+  <Tab title="prefer_first / prefer_last">
+    Sort servers by hostname and pick first or last.
+    
+    ```json
+    {
+      "targets": ["prod_web"],
+      "algo": "prefer_first"
+    }
+    ```
+    
+    Best for: Predictable server selection
+  </Tab>
+  
+  <Tab title="least_cpu">
+    Pick the server with lowest CPU load.
+    
+    ```json
+    {
+      "targets": ["prod_web"],
+      "algo": "least_cpu"
+    }
+    ```
+    
+    Best for: Load-aware job placement
+  </Tab>
+  
+  <Tab title="least_mem">
+    Pick the server with lowest memory usage.
+    
+    ```json
+    {
+      "targets": ["prod_web"],
+      "algo": "least_mem"
+    }
+    ```
+    
+    Best for: Memory-intensive jobs
+  </Tab>
+  
+  <Tab title="monitor:<id>">
+    Pick the server with lowest value for a specific monitor.
+    
+    ```json
+    {
+      "targets": ["prod_web"],
+      "algo": "monitor:queue_depth"
+    }
+    ```
+    
+    Best for: Custom metrics-based selection
+  </Tab>
+</Tabs>
+
+### Eligibility Rules
+
+Servers must meet these criteria to be selected:
+
+1. **Online** - Currently connected to xyOps
+2. **Enabled** - Not administratively disabled
+3. **Not excluded by alerts** - No active alerts with "limit jobs" enabled
+
+<Note>
+If no eligible servers exist, the job can be queued (if configured) or fails immediately.
+</Note>
+
+## Default Alert Actions
+
+Groups can define actions that run when alerts fire or clear on any member server:
+
+```json Example Alert Actions
+{
+  "id": "critical_prod",
+  "title": "Critical Production Servers",
+  "hostname_match": "^prod-critical-",
+  "alert_actions": [
+    {
+      "enabled": true,
+      "condition": "alert_new",
+      "type": "channel",
+      "channel_id": "sev1"
+    },
+    {
+      "enabled": true,
+      "condition": "alert_cleared",
+      "type": "email",
+      "users": ["ops"],
+      "email": "ops-team@example.com"
+    }
+  ]
+}
+```
+
+### Action Merging
+
+For any alert, the final action list merges:
+
+1. Alert definition's own actions
+2. All group default actions (for each group the server belongs to)
+3. Universal alert actions from configuration
+
+Actions are deduplicated by type + target (same email recipients, same webhook ID, etc.).
+
+## Group Views
+
+Each group has a dedicated dashboard aggregating all member servers:
+
+<Steps>
+  <Step title="Summary">
+    Group details, server count, and fleet breakdown (architectures, OSes, CPU types)
+  </Step>
+  
+  <Step title="Server Table">
+    All group members with live status, resource usage, and running jobs
+  </Step>
+  
+  <Step title="Quick Look Charts">
+    Real-time per-second metrics for CPU, memory, disk, and network (last minute)
+  </Step>
+  
+  <Step title="Monitors">
+    Last hour of configured monitors across all servers with filtering
+  </Step>
+  
+  <Step title="Processes & Connections">
+    Aggregated process list and network connections with filters
+  </Step>
+  
+  <Step title="Jobs & Upcoming Jobs">
+    Active jobs running on group members and predicted future jobs
+  </Step>
+  
+  <Step title="Alerts">
+    Active alerts affecting any member server
+  </Step>
+</Steps>
+
+## Snapshots and Watches
+
+Capture group state for historical analysis or troubleshooting:
+
+### Manual Snapshots
+
+Take an on-demand snapshot of the group:
+
+```bash
+POST /api/app/create_group_snapshot/v1
+```
+
+```json
+{
+  "group": "prod_web"
+}
+```
+
+Includes:
+- Group definition and member servers
+- Last minute of quick metrics per server
+- Active jobs on those servers
+- Alerts affecting the group
+
+### Group Watches
+
+Automate snapshots every minute for a duration:
+
+```bash
+POST /api/app/watch_group/v1
+```
+
+```json Start 30-minute watch
+{
+  "id": "prod_web",
+  "duration": 1800
+}
+```
+
+```json Cancel watch
+{
+  "id": "prod_web",
+  "duration": 0
+}
+```
+
+<Tip>
+Use watches during deployment windows or troubleshooting to capture continuous state.
+</Tip>
+
+## API Reference
+
+### List All Groups
+
+```bash
+GET /api/app/get_groups/v1
+```
+
+### Get Single Group
+
+```bash
+GET /api/app/get_group/v1?id=prod_web
+```
+
+### Create Group
+
+```bash
+POST /api/app/create_group/v1
+```
+
+```json Request Body
+{
+  "title": "Production Web Servers",
+  "hostname_match": "^prod-web-",
+  "icon": "server",
+  "alert_actions": []
+}
+```
+
+ID is auto-generated using pattern `g<random>`. Optionally provide your own ID.
+
+### Update Group
+
+```bash
+POST /api/app/update_group/v1
+```
+
+```json Request Body
+{
+  "id": "prod_web",
+  "title": "Production Web Tier",
+  "hostname_match": "^prod-web-\\d+$"
+}
+```
+
+Server group membership is automatically recalculated after updates.
+
+### Delete Group
+
+```bash
+POST /api/app/delete_group/v1
+```
+
+```json Request Body
+{
+  "id": "prod_web"
+}
+```
+
+### Reorder Groups
+
+```bash
+POST /api/app/multi_update_group/v1
+```
+
+Update sort order for multiple groups in one call.
+
+## Permissions
+
+These privileges control group management:
+
+- `create_groups` - Create new groups
+- `edit_groups` - Modify existing groups
+- `delete_groups` - Remove groups
+- `create_snapshots` - Take group snapshots and set watches
+
+## Best Practices
+
+<AccordionGroup>
+  <Accordion title="Use Clear Hostname Patterns">
+    Establish consistent hostname conventions for reliable automatic grouping:
+    - `prod-web-01`, `prod-web-02` (environment-role-number)
+    - `us-east-db-primary` (region-role-function)
+    
+    This makes regex matching straightforward and maintainable.
+  </Accordion>
+  
+  <Accordion title="Multiple Groups Per Server">
+    Leverage overlapping groups for orthogonal concepts:
+    - Environment: `production`, `staging`
+    - Role: `web`, `database`, `cache`
+    - Region: `us-east`, `eu-west`
+    
+    A server like `prod-web-us-east-01` can belong to all three.
+  </Accordion>
+  
+  <Accordion title="Centralize Alert Actions">
+    Use group default alert actions to avoid repeating configuration on every server or alert definition.
+  </Accordion>
+  
+  <Accordion title="Choose Appropriate Algorithms">
+    Match your selection algorithm to job characteristics:
+    - `random` or `round_robin` for stateless tasks
+    - `least_cpu` or `least_mem` for resource-intensive jobs
+    - `monitor:<id>` for custom capacity metrics
+  </Accordion>
+  
+  <Accordion title="Monitor Group Health">
+    Use group views to quickly assess fleet health and identify outliers in CPU, memory, or alerts.
+  </Accordion>
+</AccordionGroup>

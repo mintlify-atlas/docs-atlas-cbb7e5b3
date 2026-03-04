@@ -1,97 +1,263 @@
 ---
-title: "Introduction"
-description: "Welcome to the new home for your documentation"
+title: "xyOps Documentation"
+description: "Complete workflow automation and server monitoring system"
+mode: "custom"
 ---
 
-## Setting up
+<div className="relative overflow-hidden bg-gradient-to-br from-[#020627] via-[#0a0f2e] to-[#020627] py-20">
+  <div className="absolute inset-0 bg-[url('data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNjAiIGhlaWdodD0iNjAiIHZpZXdCb3g9IjAgMCA2MCA2MCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48ZyBmaWxsPSJub25lIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiPjxnIGZpbGw9IiMyMzg2MzYiIGZpbGwtb3BhY2l0eT0iMC4wNSI+PHBhdGggZD0iTTM2IDM0djItMnptMC0ydi0yIDJ6bS0yIDBoLTJ2Mmgydi0yem0tMiAyaC0ydjJoMnYtMnptMi0ydi0yaDJ2MmgtMnptMCAyaDJ2LTJoLTJ2MnoiLz48L2c+PC9nPjwvc3ZnPg==')] opacity-40"></div>
+  
+  <div className="relative max-w-6xl mx-auto px-6 lg:px-8">
+    <div className="lg:grid lg:grid-cols-12 lg:gap-12 items-center">
+      <div className="lg:col-span-7">
+        <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold text-white mb-6 leading-tight">
+          Workflow Automation & Server Monitoring
+        </h1>
+        <p className="text-lg sm:text-xl text-gray-300 mb-8 max-w-2xl leading-relaxed">
+          Schedule jobs, orchestrate workflows, monitor servers, and respond to incidents—all in a single, cohesive platform. Built for developers and operations teams who value control and visibility.
+        </p>
+        <div className="flex flex-wrap gap-4">
+          <a 
+            href="/introduction" 
+            className="inline-flex items-center px-6 py-3 rounded-lg bg-[#238636] hover:bg-[#2ea043] text-white font-semibold transition-colors no-underline"
+          >
+            Get Started
+            <svg className="ml-2 w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+            </svg>
+          </a>
+          <a 
+            href="/api/overview" 
+            className="inline-flex items-center px-6 py-3 rounded-lg border border-white/30 bg-white/10 hover:bg-white/20 text-white font-semibold transition-colors no-underline"
+          >
+            Explore API
+          </a>
+        </div>
+      </div>
+      <div className="hidden lg:block lg:col-span-5 mt-8 lg:mt-0">
+        <div className="relative">
+          <div className="absolute inset-0 bg-gradient-to-r from-[#529c3a] to-[#238636] opacity-20 blur-3xl rounded-full"></div>
+          <div className="relative bg-[rgba(48,54,79,1)] border border-[rgba(96,99,146,1)] rounded-2xl p-6 shadow-2xl">
+            <div className="flex items-center gap-2 mb-4">
+              <div className="w-3 h-3 rounded-full bg-red-500"></div>
+              <div className="w-3 h-3 rounded-full bg-yellow-500"></div>
+              <div className="w-3 h-3 rounded-full bg-green-500"></div>
+            </div>
+            <pre className="text-sm text-gray-300 overflow-x-auto"><code>{`# Launch xyOps with Docker
+docker run -d \\
+  -p 5522:5522 \\
+  -p 5523:5523 \\
+  -v xy-data:/opt/xyops/data \\
+  ghcr.io/pixlcore/xyops:latest
 
-Get your documentation site up and running in minutes.
+# Access at http://localhost:5522
+# Login: admin / admin`}</code></pre>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
 
-<Card
-  title="Start here"
-  icon="rocket"
-  href="/quickstart"
-  horizontal
->
-  Follow our three step quickstart guide.
-</Card>
+<div className="mt-16 mb-16 max-w-5xl mx-auto px-6">
+  <h2 className="text-2xl sm:text-3xl font-bold text-gray-900 dark:text-white mb-4">
+    Quick start
+  </h2>
+  <p className="text-base text-gray-600 dark:text-gray-400 mb-8">
+    Get up and running with xyOps in minutes
+  </p>
 
-## Make it yours
+  <Steps>
+    <Step title="Launch xyOps">
+      Run xyOps locally with Docker. This command starts the platform with default settings and creates a local administrator account.
 
-Design a docs site that looks great and empowers your users.
+      ```bash Docker
+      docker run --detach --init --restart unless-stopped \
+        -v xy-data:/opt/xyops/data \
+        -v /var/run/docker.sock:/var/run/docker.sock \
+        -e TZ="America/Los_Angeles" \
+        -e XYOPS_xysat_local="true" \
+        -p 5522:5522 -p 5523:5523 \
+        --name "xyops01" --hostname "xyops01" \
+        ghcr.io/pixlcore/xyops:latest
+      ```
 
-<Columns cols={2}>
-  <Card
-    title="Edit locally"
-    icon="pen-to-square"
-    href="/development"
-  >
-    Edit your docs locally and preview them in real time.
-  </Card>
-  <Card
-    title="Customize your site"
-    icon="palette"
-    href="/essentials/settings"
-  >
-    Customize the design and colors of your site to match your brand.
-  </Card>
-    <Card
-    title="Set up navigation"
-    icon="map"
-    href="/essentials/navigation"
-  >
-    Organize your docs to help users find what they need and succeed with your product.
-  </Card>
-  <Card
-    title="API documentation"
-    icon="terminal"
-    href="/api-reference/introduction"
-  >
-    Auto-generate API documentation from OpenAPI specifications.
-  </Card>
-</Columns>
+      <Note>
+        The platform will be available at `http://localhost:5522`. Default credentials are `admin` / `admin`.
+      </Note>
+    </Step>
 
-## Create beautiful pages
+    <Step title="Create your first event">
+      Events are the foundation of xyOps—they define what to run, where, and when. Log in to the web UI and navigate to the **Events** tab to create a new event with a simple shell command.
 
-Everything you need to create world-class documentation.
+      ```bash Shell Script
+      #!/bin/bash
+      echo "Hello from xyOps!"
+      date
+      hostname
+      ```
 
-<Columns cols={2}>
-  <Card
-    title="Write with MDX"
-    icon="pen-fancy"
-    href="/essentials/markdown"
-  >
-    Use MDX to style your docs pages.
-  </Card>
-  <Card
-    title="Code samples"
-    icon="code"
-    href="/essentials/code"
-  >
-    Add sample code to demonstrate how to use your product.
-  </Card>
-  <Card
-    title="Images"
-    icon="image"
-    href="/essentials/images"
-  >
-    Display images and other media.
-  </Card>
-  <Card
-    title="Reusable snippets"
-    icon="recycle"
-    href="/essentials/reusable-snippets"
-  >
-    Write once and reuse across your docs.
-  </Card>
-</Columns>
+      Set a schedule or trigger it manually to see your first job execute.
+    </Step>
 
-## Need inspiration?
+    <Step title="Monitor your servers">
+      xyOps automatically collects metrics from all connected servers. Navigate to **Servers** to view real-time CPU, memory, disk, and network usage. Create custom monitors and alerts to track what matters to your infrastructure.
 
-<Card
-  title="See complete examples"
-  icon="stars"
-  href="https://mintlify.com/customers"
->
-  Browse our showcase of exceptional documentation sites.
-</Card>
+      <Accordion title="Example monitor expression">
+        ```javascript
+        // Alert when CPU load exceeds 2.0 for 5 minutes
+        cpu.avgLoad > 2.0
+        ```
+      </Accordion>
+    </Step>
+
+    <Step title="Build a workflow">
+      Use the visual workflow editor to orchestrate complex multi-step processes. Workflows let you chain events, handle errors, and implement conditional logic—all through a graphical interface.
+
+      Check out [Workflows](/workflows) to learn about nodes, connections, and control flow.
+    </Step>
+  </Steps>
+</div>
+
+<div className="mt-16 mb-16 max-w-5xl mx-auto px-6">
+  <h2 className="text-2xl sm:text-3xl font-bold text-gray-900 dark:text-white mb-4">
+    Core features
+  </h2>
+  <p className="text-base text-gray-600 dark:text-gray-400 mb-8">
+    Everything you need to automate and monitor your infrastructure
+  </p>
+
+  <CardGroup cols={2}>
+    <Card title="Job scheduling" icon="calendar" href="/events">
+      Schedule jobs with cron syntax, intervals, single-shot timers, and blackout windows. Control concurrency and retries.
+    </Card>
+    <Card title="Visual workflows" icon="diagram-project" href="/workflows">
+      Build complex automation with a graphical editor. Chain jobs, implement conditional logic, and handle errors.
+    </Card>
+    <Card title="Server monitoring" icon="server" href="/monitors">
+      Collect metrics from your fleet. Define custom monitors with expression-based queries and time-series graphs.
+    </Card>
+    <Card title="Smart alerting" icon="bell" href="/alerts">
+      Set up alerts that trigger on complex conditions. Send notifications, open tickets, or run remediation jobs.
+    </Card>
+    <Card title="Incident tickets" icon="ticket" href="/tickets">
+      Integrated ticketing system for incident response. Link tickets to jobs, alerts, and server snapshots.
+    </Card>
+    <Card title="Plugin marketplace" icon="puzzle-piece" href="/marketplace">
+      Extend xyOps with plugins in any language. Discover and install community plugins from the marketplace.
+    </Card>
+    <Card title="Secrets management" icon="key" href="/secrets">
+      Store sensitive credentials securely. Inject secrets into jobs and plugins at runtime.
+    </Card>
+    <Card title="Distributed architecture" icon="network-wired" href="/servers">
+      Deploy satellite workers across your infrastructure. Built for Docker with automatic failover.
+    </Card>
+  </CardGroup>
+</div>
+
+<div className="mt-16 mb-16 max-w-5xl mx-auto px-6">
+  <h2 className="text-2xl sm:text-3xl font-bold text-gray-900 dark:text-white mb-4">
+    Explore by topic
+  </h2>
+  <p className="text-base text-gray-600 dark:text-gray-400 mb-8">
+    Dive deeper into specific areas
+  </p>
+
+  <CardGroup cols={3}>
+    <Card title="Configuration" icon="gear" href="/configuration">
+      Configure xyOps for production with storage backends, TLS, logging, and environment variables.
+    </Card>
+    <Card title="Scaling" icon="arrows-up-to-line" href="/scaling">
+      Best practices for running at scale. Hardware sizing, caching, and multi-conductor setup.
+    </Card>
+    <Card title="CLI tools" icon="terminal" href="/cli">
+      Command-line utilities for service control, database management, and admin operations.
+    </Card>
+    <Card title="Expressions" icon="code" href="/expressions">
+      Learn the xyOps expression language for monitors, alerts, and conditional logic.
+    </Card>
+    <Card title="Data formats" icon="file-code" href="/data-formats">
+      Documentation for xyOps data interchange formats including XYPDF, XYBK, and XYWP.
+    </Card>
+    <Card title="Recipes" icon="book" href="/recipes">
+      Practical patterns and examples for common automation scenarios.
+    </Card>
+  </CardGroup>
+</div>
+
+<div className="mt-16 mb-16 max-w-5xl mx-auto px-6">
+  <h2 className="text-2xl sm:text-3xl font-bold text-gray-900 dark:text-white mb-4">
+    Resources
+  </h2>
+  <p className="text-base text-gray-600 dark:text-gray-400 mb-8">
+    Additional help and information
+  </p>
+
+  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+    <a href="https://github.com/pixlcore/xyops" className="group block rounded-2xl border border-gray-200 dark:border-[#27272a] hover:border-[#848c8e] dark:hover:border-[#848c8e] overflow-hidden transition-colors no-underline">
+      <div className="p-6">
+        <div className="flex items-center gap-3 mb-3">
+          <svg className="w-6 h-6 text-gray-900 dark:text-white" fill="currentColor" viewBox="0 0 24 24">
+            <path fillRule="evenodd" d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.531 1.032 1.531 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0022 12.017C22 6.484 17.522 2 12 2z" clipRule="evenodd" />
+          </svg>
+          <h3 className="text-base font-semibold text-gray-900 dark:text-white group-hover:text-[#848c8e] transition-colors">
+            GitHub repository
+          </h3>
+        </div>
+        <p className="text-sm text-gray-600 dark:text-gray-400 mb-3">
+          Browse the source code, report issues, and contribute to the project.
+        </p>
+        <div className="flex items-center text-sm text-gray-900 dark:text-gray-400 group-hover:text-[#848c8e] transition-colors">
+          View on GitHub
+          <svg className="ml-1 w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+          </svg>
+        </div>
+      </div>
+    </a>
+
+    <a href="/migration" className="group block rounded-2xl border border-gray-200 dark:border-[#27272a] hover:border-[#848c8e] dark:hover:border-[#848c8e] overflow-hidden transition-colors no-underline">
+      <div className="p-6">
+        <div className="flex items-center gap-3 mb-3">
+          <svg className="w-6 h-6 text-gray-900 dark:text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" />
+          </svg>
+          <h3 className="text-base font-semibold text-gray-900 dark:text-white group-hover:text-[#848c8e] transition-colors">
+            Migration guide
+          </h3>
+        </div>
+        <p className="text-sm text-gray-600 dark:text-gray-400 mb-3">
+          Migrating from Cronicle? Learn how to import your existing jobs and configuration.
+        </p>
+        <div className="flex items-center text-sm text-gray-900 dark:text-gray-400 group-hover:text-[#848c8e] transition-colors">
+          Read the guide
+          <svg className="ml-1 w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+          </svg>
+        </div>
+      </div>
+    </a>
+  </div>
+</div>
+
+<div className="mt-20 mb-16 max-w-5xl mx-auto px-6">
+  <div className="bg-gradient-to-r from-[#020627] to-[#0a0f2e] dark:from-[#1a1d27] dark:to-[#242838] rounded-2xl border border-gray-200 dark:border-[#27272a] p-8 lg:p-12">
+    <div className="max-w-3xl">
+      <h2 className="text-2xl sm:text-3xl font-bold text-white mb-4">
+        Ready to automate your infrastructure?
+      </h2>
+      <p className="text-lg text-gray-300 mb-6">
+        Get started with xyOps today. Deploy with Docker, configure your first jobs, and start monitoring your fleet in minutes.
+      </p>
+      <a 
+        href="/introduction" 
+        className="inline-flex items-center px-6 py-3 rounded-lg bg-[#238636] hover:bg-[#2ea043] text-white font-semibold transition-colors no-underline"
+      >
+        Start building
+        <svg className="ml-2 w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 7l5 5m0 0l-5 5m5-5H6" />
+        </svg>
+      </a>
+    </div>
+  </div>
+</div>

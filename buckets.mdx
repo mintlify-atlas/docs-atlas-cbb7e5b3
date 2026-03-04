@@ -1,0 +1,395 @@
+---
+title: Buckets
+description: Durable JSON and file storage for sharing data between jobs and workflows
+---
+
+## Overview
+
+Storage Buckets provide durable, shareable storage for jobs and workflows. A bucket can hold structured JSON data and any number of files. Jobs can fetch from and store to buckets at well-defined points in their lifecycle so outputs from one job are available as inputs to another, even when the jobs are not directly connected in a chain.
+
+## Key Features
+
+- **Purpose**: Persistent data/files exchange between jobs and workflows
+- **Content types**: JSON data object and file collection (zero or more files)
+- **Access**: Manage via UI and API with privilege-based controls
+- **Job integration**: Fetch at job start; store on job completion based on action conditions
+- **Direct links**: Files in buckets are downloadable by URL
+
+## When to Use Buckets
+
+<AccordionGroup>
+  <Accordion title="Cross-Job Handoff">
+    Pass artifacts from build to deploy, or output from data prep to analysis:
+    
+    ```json
+    // Build job stores artifacts
+    {
+      "type": "store",
+      "condition": "success",
+      "bucket_id": "bme4wi6pg35",
+      "bucket_sync": "files",
+      "bucket_glob": "*.tar.gz"
+    }
+    
+    // Deploy job fetches artifacts
+    {
+      "type": "fetch",
+      "condition": "start",
+      "bucket_id": "bme4wi6pg35",
+      "bucket_sync": "files",
+      "bucket_glob": "*.tar.gz"
+    }
+    ```
+  </Accordion>
+
+  <Accordion title="Workflow State Sharing">
+    Share state and files between workflow nodes, even ones without direct connections:
+    - Upstream nodes store outputs to a shared bucket on `success`
+    - Downstream nodes fetch from the same bucket at `start`
+    - Useful for fan-out/fan-in designs and optional branches
+  </Accordion>
+
+  <Accordion title="Checkpointing">
+    Persist intermediate results for retries or manual inspection:
+    - Store partial results during long-running jobs
+    - Resume from checkpoint on failure
+    - Inspect intermediate state for debugging
+  </Accordion>
+
+  <Accordion title="Shared State">
+    Maintain small JSON documents that multiple jobs can read/update over time:
+    - Configuration data shared across jobs
+    - Counters and metrics aggregation
+    - Lock files for coordination
+  </Accordion>
+</AccordionGroup>
+
+## Managing Buckets in the UI
+
+Users with appropriate privileges can create, edit, and delete buckets:
+
+<Steps>
+  <Step title="Create Bucket">
+    Provide a title and optional icon/notes. The ID is auto-generated:
+    
+    ```javascript
+    // ID generation (from source)
+    if (!params.id) params.id = Tools.generateShortID('b');
+    ```
+  </Step>
+
+  <Step title="Edit JSON Data">
+    Buckets have a JSON "Data" pane for arbitrary user-defined data:
+    - Click "Edit Data" to modify the JSON object
+    - Data is shallow-merged when updated via API or actions
+    - Namespace your keys to avoid collisions
+  </Step>
+
+  <Step title="Upload Files">
+    Drag-and-drop or select multiple files:
+    - Filenames are normalized (lowercased; non-alphanumerics become underscores)
+    - Existing files with same normalized name are replaced
+    - Uploads respect configured limits
+  </Step>
+
+  <Step title="Download & Delete">
+    - Click a file to download via direct URL
+    - Remove individual files (deletions are permanent)
+    - Links use `files/bucket/<bucket_id>/<hash>/<filename>` path
+  </Step>
+</Steps>
+
+### Upload Settings
+
+Configured via `client.bucket_upload_settings`:
+
+```json
+"bucket_upload_settings": {
+  "max_files_per_bucket": 100,
+  "max_file_size": 1073741824,
+  "accepted_file_types": ""
+}
+```
+
+<Warning>
+  File uploads are enforced server-side. Exceeding limits will result in an error.
+</Warning>
+
+## Using Buckets in Jobs
+
+Buckets integrate with jobs through two action types: **Fetch Bucket** and **Store Bucket**.
+
+### Fetch at Job Start
+
+Use Fetch Bucket with the `start` condition to pull bucket content into the job's input context before launch:
+
+```json
+{
+  "enabled": true,
+  "condition": "start",
+  "type": "fetch",
+  "bucket_id": "bme4wi6pg35",
+  "bucket_sync": "data_and_files",
+  "bucket_glob": "*.csv"
+}
+```
+
+**Behavior:**
+- **Data**: Shallow-merged into the job's `input.data`
+- **Files**: Selected files added to job's input file list and staged into temp directory
+
+<Note>
+  Avoid key collisions by namespacing your bucket data keys deliberately.
+</Note>
+
+### Store on Completion
+
+Use Store Bucket with completion conditions (e.g., `success`, `error`, `complete`) to persist job outputs:
+
+```json
+{
+  "enabled": true,
+  "condition": "success",
+  "type": "store",
+  "bucket_id": "bme4wi6pg35",
+  "bucket_sync": "data_and_files",
+  "bucket_glob": "*.mp4"
+}
+```
+
+**Behavior:**
+- **Data**: Job output data written to bucket when `bucket_sync` includes `data`
+- **Files**: Job output files filtered by `bucket_glob` and stored when `bucket_sync` includes `files`
+
+### Action Parameters
+
+<AccordionGroup>
+  <Accordion title="bucket_id">
+    Target Bucket ID (required)
+    
+    ```javascript
+    // Validation from source code
+    if (!this.requireParams(params, {
+      id: /^[a-z0-9_]+$/
+    }, callback)) return;
+    ```
+  </Accordion>
+
+  <Accordion title="bucket_sync">
+    Controls what is fetched/stored:
+    - `"data"` - Only JSON data
+    - `"files"` - Only files
+    - `"data_and_files"` - Both (default)
+  </Accordion>
+
+  <Accordion title="bucket_glob">
+    Optional glob pattern to filter files (default: `*`)
+    
+    Examples:
+    - `*.csv` - CSV files only
+    - `report_*.{pdf,txt}` - Reports in PDF or TXT format
+    - `**/*.log` - All log files in any subdirectory
+  </Accordion>
+</AccordionGroup>
+
+## Workflows and Buckets
+
+Buckets enable data sharing in complex workflow patterns:
+
+```mermaid
+graph TD
+    A[Build Job] -->|Store artifacts| B[Shared Bucket]
+    B -->|Fetch artifacts| C[Test Job]
+    B -->|Fetch artifacts| D[Deploy Job]
+    C -->|Store results| E[Test Results Bucket]
+    D -->|Store logs| F[Deploy Logs Bucket]
+```
+
+<Steps>
+  <Step title="Configure Upstream Nodes">
+    Attach Store Bucket actions to upstream nodes:
+    ```json
+    {
+      "enabled": true,
+      "condition": "success",
+      "type": "store",
+      "bucket_id": "shared_artifacts",
+      "bucket_sync": "data_and_files"
+    }
+    ```
+  </Step>
+
+  <Step title="Configure Downstream Nodes">
+    Attach Fetch Bucket actions to downstream nodes:
+    ```json
+    {
+      "enabled": true,
+      "condition": "start",
+      "type": "fetch",
+      "bucket_id": "shared_artifacts",
+      "bucket_sync": "data_and_files"
+    }
+    ```
+  </Step>
+</Steps>
+
+<Note>
+  This pattern is useful for fan-out/fan-in designs, optional branches, and long-lived shared state between periodic jobs.
+</Note>
+
+## Downloading Files by URL
+
+Every bucket file includes a stable path for direct download:
+
+```
+GET https://your.xyops.example.com/files/bucket/<bucket_id>/<hash>/<filename>
+```
+
+Example:
+```bash
+curl -O https://your.xyops.example.com/files/bucket/bme4wi6pg35/bdY8zZ9nKynfFUb4xH6fA/report.csv
+```
+
+<Warning>
+  URLs are permalinks even if files are replaced, but not if deleted and re-added.
+</Warning>
+
+## Programmatic Access
+
+Access buckets programmatically during job execution:
+
+<Steps>
+  <Step title="Create Bucket & API Key">
+    1. Create a storage bucket and save the Bucket ID
+    2. Create an API Key with `edit_buckets` privilege
+    3. Save the API key secret when prompted
+  </Step>
+
+  <Step title="Create Secret Vault">
+    Add your API Key and Bucket ID as variables:
+    ```json
+    {
+      "XYOPS_API_KEY": "your-api-key-secret",
+      "XYOPS_BUCKET_ID": "bme4wi6pg35"
+    }
+    ```
+    Assign the secret vault to your Event, Category, or Plugin.
+  </Step>
+
+  <Step title="Write Bucket Data">
+    Use the `write_bucket_data` API during job execution:
+    
+    ```bash
+    #!/bin/sh
+    JSON_PAYLOAD='{"data": {"foo": "bar", "number": 1234}}'
+    API_URL="$JOB_BASE_URL/api/app/write_bucket_data/v1?id=$XYOPS_BUCKET_ID"
+
+    curl -sS "$API_URL" \
+      -H "Content-Type: application/json" \
+      -H "X-API-Key: $XYOPS_API_KEY" \
+      -d "$JSON_PAYLOAD" >/dev/null
+    ```
+    
+    <Note>
+      `write_bucket_data` performs a shallow merge write with locking to prevent corruption.
+    </Note>
+  </Step>
+
+  <Step title="Read Bucket Data">
+    Use the `get_bucket` API to retrieve data:
+    
+    ```bash
+    #!/bin/sh
+    API_URL="$JOB_BASE_URL/api/app/get_bucket/v1?id=$XYOPS_BUCKET_ID"
+    RESPONSE=$(curl -sS -H "X-API-Key: $XYOPS_API_KEY" "$API_URL")
+
+    echo "Response: $RESPONSE"
+    ```
+  </Step>
+</Steps>
+
+### API Benefits Over Actions
+
+- Complete control over when data is read/written
+- Not limited to job start and completion
+- Can update bucket multiple times during job execution
+- Rugged design handles concurrent access from multiple jobs
+
+## Storage Architecture
+
+Buckets use a multi-record storage structure:
+
+```javascript
+// From source code: api/buckets.js
+var bucket_path = 'buckets/' + params.id;
+var records = {};
+records[bucket_path + '/data'] = params.data || {};
+records[bucket_path + '/files'] = params.files || [];
+```
+
+- **Metadata**: Stored in `global/buckets` list
+- **Data**: Stored at `buckets/<id>/data`
+- **Files**: Stored at `buckets/<id>/files`
+
+<Note>
+  This separation allows efficient updates without loading entire bucket contents.
+</Note>
+
+## Best Practices
+
+<AccordionGroup>
+  <Accordion title="Namespacing">
+    Use distinct keys in bucket JSON to avoid shallow-merge collisions:
+    
+    ```json
+    {
+      "build_job": {"version": "1.2.3", "commit": "abc123"},
+      "test_job": {"passed": true, "coverage": 85}
+    }
+    ```
+  </Accordion>
+
+  <Accordion title="Size Discipline">
+    Prefer buckets for modest artifacts:
+    - Keep JSON data small (< 1 MB)
+    - Large datasets better handled via external storage
+    - Reference external data by URL in bucket JSON
+  </Accordion>
+
+  <Accordion title="Cleanup">
+    Consider lifecycle practices:
+    - Replace/rotate files to keep buckets tidy
+    - Delete unused buckets periodically
+    - Stay within configured limits
+  </Accordion>
+
+  <Accordion title="Error Handling">
+    Handle bucket operations gracefully:
+    - Check API responses for errors
+    - Validate bucket exists before fetching
+    - Use try-catch around JSON parsing
+  </Accordion>
+</AccordionGroup>
+
+## API Reference
+
+Key bucket API endpoints:
+
+- `get_buckets` - List all buckets
+- `get_bucket` - Get single bucket (includes data and file list)
+- `create_bucket` - Create new bucket
+- `update_bucket` - Update bucket metadata, data, or files
+- `write_bucket_data` - Shallow-merge write bucket data (with locking)
+- `upload_bucket_files` - Upload files to bucket
+- `delete_bucket_file` - Remove file from bucket
+- `delete_bucket` - Permanently delete bucket
+
+## Required Privileges
+
+- **create_buckets**: Create new buckets
+- **edit_buckets**: Edit bucket metadata, JSON data, and files
+- **delete_buckets**: Delete buckets and all contained data/files
+
+<Note>
+  Listing and fetching typically requires only a valid session or API Key.
+</Note>

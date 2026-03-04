@@ -1,0 +1,110 @@
+---
+title: API Overview
+description: Introduction to the xyOps REST API including authentication, endpoints, and response formats
+---
+
+## Introduction
+
+The xyOps REST API provides programmatic access to all core functionality including events, jobs, servers, monitors, alerts, and tickets. All API calls expect JSON as input (unless they are simple HTTP GETs) and return JSON as output.
+
+## Base URL
+
+The main API endpoint follows this pattern:
+
+```
+https://YOUR_SERVER/api/app/NAME/v1
+```
+
+Replace `NAME` with the specific API function you are calling. All requests should be HTTP GET or HTTP POST as the API dictates, and should be directed at your xyOps primary server.
+
+**Example URL:**
+
+```
+http://sample.west.xyops.io/api/app/search_jobs/v1
+```
+
+## Standard Response Format
+
+All API responses are in JSON format and include at minimum a `code` property. This will be set to `0` upon success, or any other value if an error occurred.
+
+### Successful Response
+
+```json
+{
+  "code": 0
+}
+```
+
+### Error Response
+
+In the event of an error, a `description` property will also be included with the error message:
+
+```json
+{
+  "code": "session",
+  "description": "No Session ID or API Key could be found"
+}
+```
+
+## Error Codes
+
+Common error codes returned by the API:
+
+| Code | HTTP Status | Description |
+|------|-------------|-------------|
+| `0` | 200 | Success |
+| `api` | 400 | Bad Request - Invalid parameters |
+| `session` | 401 | Unauthorized - Invalid or missing session |
+| `access` | 403 | Forbidden - Insufficient privileges |
+| `rate` | 429 | Too Many Requests - Rate limit exceeded |
+| `master` | 500 | Internal Error - Must be called on primary conductor |
+
+## HTTP Methods
+
+The API supports two HTTP methods:
+
+- **GET**: For simple queries without a request body
+- **POST**: For operations with JSON request bodies
+
+<Note>
+Most create, update, and delete operations require POST requests with JSON bodies.
+</Note>
+
+## Content Type
+
+All POST requests must include the `Content-Type` header:
+
+```
+Content-Type: application/json
+```
+
+For file uploads, use `multipart/form-data` instead.
+
+## Master Server Requirement
+
+Most write operations must be directed to the primary conductor server. If you call a write API on a satellite server, you may receive a redirect or error response:
+
+```json
+{
+  "code": "master",
+  "host": "primary.example.com",
+  "description": "This API call can only be invoked on the primary conductor server."
+}
+```
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="Authentication" icon="key" href="/api/authentication">
+    Learn how to authenticate API requests
+  </Card>
+  <Card title="Events API" icon="calendar" href="/api/events">
+    Create and manage scheduled events
+  </Card>
+  <Card title="Jobs API" icon="play" href="/api/jobs">
+    Launch and monitor job execution
+  </Card>
+  <Card title="Servers API" icon="server" href="/api/servers">
+    Manage server inventory
+  </Card>
+</CardGroup>

@@ -1,0 +1,405 @@
+---
+title: Jobs API
+description: Monitor, control, and manage job execution
+---
+
+## Overview
+
+Jobs represent individual executions of events. Use these endpoints to fetch job details, monitor progress, abort running jobs, and manage job history.
+
+## Get Active Jobs
+
+`GET /api/app/get_active_jobs/v1`
+
+Get all active jobs with optional search criteria, pagination, and sorting.
+
+### Parameters
+
+<ParamField path="state" type="string">
+  Filter by state: `queued` or `active`
+</ParamField>
+
+<ParamField path="event" type="string">
+  Filter by event ID
+</ParamField>
+
+<ParamField path="offset" type="number">
+  Pagination offset (default: 0)
+</ParamField>
+
+<ParamField path="limit" type="number">
+  Results per page (default: all)
+</ParamField>
+
+<ParamField path="sort_by" type="string">
+  Sort field (default: `started`)
+</ParamField>
+
+<ParamField path="sort_dir" type="number">
+  Sort direction: `-1` descending, `1` ascending
+</ParamField>
+
+### Example
+
+```bash cURL
+curl -H "X-API-Key: YOUR_API_KEY" \
+  "https://your-server.com/api/app/get_active_jobs/v1?state=active&limit=50"
+```
+
+```json Response
+{
+  "code": 0,
+  "rows": [
+    {
+      "id": "jabc123",
+      "event": "event100",
+      "state": "active",
+      "progress": 0.5,
+      "cpu": 25.5,
+      "mem": 128000000
+    }
+  ],
+  "list": { "length": 1 }
+}
+```
+
+## Get Job
+
+`GET /api/app/get_job/v1`
+
+Get detailed information about a single job (running or completed).
+
+### Parameters
+
+<ParamField path="id" type="string" required>
+  Job ID to fetch
+</ParamField>
+
+<ParamField path="remove" type="array">
+  Optional array of field names to exclude from response
+</ParamField>
+
+### Response
+
+<ResponseField name="job" type="object">
+  Complete job object with all details
+</ResponseField>
+
+<ResponseField name="token" type="string">
+  Download token for accessing job log
+</ResponseField>
+
+### Example
+
+```bash cURL
+curl -H "X-API-Key: YOUR_API_KEY" \
+  "https://your-server.com/api/app/get_job/v1?id=jabc123"
+```
+
+```json Response
+{
+  "code": 0,
+  "token": "abc123def456",
+  "job": {
+    "id": "jabc123",
+    "event": "event100",
+    "state": "complete",
+    "code": 0,
+    "description": "Success",
+    "started": 1234567890,
+    "completed": 1234567900,
+    "elapsed": 10,
+    "cpu": { "total": 15.5 },
+    "mem": { "max": 128000000 },
+    "log_file_size": 4096
+  }
+}
+```
+
+## Get Multiple Jobs
+
+`POST /api/app/get_jobs/v1`
+
+Fetch information about multiple jobs in a single request.
+
+### Parameters
+
+<ParamField path="ids" type="array" required>
+  Array of job IDs to fetch
+</ParamField>
+
+<ParamField path="verbose" type="boolean">
+  If true, include full details (default: false returns pruned data)
+</ParamField>
+
+### Example
+
+```bash cURL
+curl -X POST \
+  -H "Content-Type: application/json" \
+  -H "X-API-Key: YOUR_API_KEY" \
+  -d '{
+    "ids": ["jabc123", "jdef456"],
+    "verbose": false
+  }' \
+  https://your-server.com/api/app/get_jobs/v1
+```
+
+## Abort Job
+
+`POST /api/app/abort_job/v1`
+
+Abort a running job. Requires the `abort_jobs` privilege.
+
+### Parameters
+
+<ParamField path="id" type="string" required>
+  Job ID to abort
+</ParamField>
+
+### Example
+
+```bash cURL
+curl -X POST \
+  -H "Content-Type: application/json" \
+  -H "X-API-Key: YOUR_API_KEY" \
+  -d '{"id": "jabc123"}' \
+  https://your-server.com/api/app/abort_job/v1
+```
+
+```json Response
+{
+  "code": 0
+}
+```
+
+## Resume Job
+
+`POST /api/app/resume_job/v1`
+
+Resume a suspended job. Requires the `run_jobs` privilege.
+
+### Parameters
+
+<ParamField path="id" type="string" required>
+  Job ID to resume
+</ParamField>
+
+<ParamField path="params" type="object">
+  Optional parameters to merge into job
+</ParamField>
+
+### Example
+
+```bash cURL
+curl -X POST \
+  -H "Content-Type: application/json" \
+  -H "X-API-Key: YOUR_API_KEY" \
+  -d '{
+    "id": "jabc123",
+    "params": {"continue": true}
+  }' \
+  https://your-server.com/api/app/resume_job/v1
+```
+
+## Delete Job
+
+`POST /api/app/delete_job/v1`
+
+Permanently delete a completed job including log and files. Requires the `delete_jobs` privilege.
+
+### Parameters
+
+<ParamField path="id" type="string" required>
+  Job ID to delete
+</ParamField>
+
+### Example
+
+```bash cURL
+curl -X POST \
+  -H "Content-Type: application/json" \
+  -H "X-API-Key: YOUR_API_KEY" \
+  -d '{"id": "jabc123"}' \
+  https://your-server.com/api/app/delete_job/v1
+```
+
+<Warning>
+Deletions are permanent and cannot be undone.
+</Warning>
+
+## Update Job
+
+`POST /api/app/update_job/v1`
+
+Update a running or completed job. This is an admin-only API that allows direct modification of job properties.
+
+### Parameters
+
+<ParamField path="id" type="string" required>
+  Job ID to update
+</ParamField>
+
+<ParamField path="..." type="any">
+  Any job properties to update
+</ParamField>
+
+### Example
+
+```bash cURL
+curl -X POST \
+  -H "Content-Type: application/json" \
+  -H "X-API-Key: YOUR_API_KEY" \
+  -d '{
+    "id": "jabc123",
+    "description": "Custom description"
+  }' \
+  https://your-server.com/api/app/update_job/v1
+```
+
+## Manage Job Tags
+
+`POST /api/app/manage_job_tags/v1`
+
+Update tags for a completed job. Requires the `tag_jobs` privilege.
+
+### Parameters
+
+<ParamField path="id" type="string" required>
+  Job ID
+</ParamField>
+
+<ParamField path="tags" type="array" required>
+  Array of tag IDs to assign
+</ParamField>
+
+### Example
+
+```bash cURL
+curl -X POST \
+  -H "Content-Type: application/json" \
+  -H "X-API-Key: YOUR_API_KEY" \
+  -d '{
+    "id": "jabc123",
+    "tags": ["production", "critical"]
+  }' \
+  https://your-server.com/api/app/manage_job_tags/v1
+```
+
+## Get Job Log
+
+`GET /api/app/get_job_log/v1`
+
+Fetch the plain text log for a job (gzip compressed).
+
+### Parameters
+
+<ParamField path="id" type="string" required>
+  Job ID
+</ParamField>
+
+### Example
+
+```bash cURL
+curl -H "X-API-Key: YOUR_API_KEY" \
+  "https://your-server.com/api/app/get_job_log/v1?id=jabc123" \
+  | gunzip
+```
+
+## Download Job Log
+
+`GET /api/app/download_job_log/v1`
+
+Download job log file with token authentication (no session/API key required).
+
+### Parameters
+
+<ParamField path="id" type="string" required>
+  Job ID
+</ParamField>
+
+<ParamField path="t" type="string" required>
+  Download token from get_job response
+</ParamField>
+
+### Example
+
+```bash cURL
+curl "https://your-server.com/api/app/download_job_log/v1?id=jabc123&t=TOKEN" \
+  -o job.log.gz
+```
+
+## Stream Job
+
+`GET /api/app/stream_job/v1`
+
+Stream real-time job updates via Server-Sent Events (SSE).
+
+### Parameters
+
+<ParamField path="id" type="string" required>
+  Job ID to stream
+</ParamField>
+
+<ParamField path="token" type="string">
+  Optional stream token (for magic link authentication)
+</ParamField>
+
+### Example
+
+```bash cURL
+curl -H "X-API-Key: YOUR_API_KEY" \
+  -H "Accept: text/event-stream" \
+  "https://your-server.com/api/app/stream_job/v1?id=jabc123"
+```
+
+### Event Stream Format
+
+```
+event: start
+data: {}
+
+event: update
+data: {"id":"jabc123","state":"active","progress":0.25,"cpu":15.5}
+
+event: update  
+data: {"progress":0.5,"mem":128000000}
+
+event: update
+data: {"code":0,"description":"Success","completed":1234567900}
+
+event: end
+data: {}
+```
+
+<Note>
+The stream automatically closes when the job completes.
+</Note>
+
+## Flush Event Queue
+
+`POST /api/app/flush_event_queue/v1`
+
+Flush all queued jobs for an event without triggering completion actions. Requires the `abort_jobs` privilege.
+
+### Parameters
+
+<ParamField path="id" type="string" required>
+  Event ID to flush queue for
+</ParamField>
+
+### Response
+
+<ResponseField name="count" type="number">
+  Number of jobs removed from queue
+</ResponseField>
+
+### Example
+
+```bash cURL
+curl -X POST \
+  -H "Content-Type: application/json" \
+  -H "X-API-Key: YOUR_API_KEY" \
+  -d '{"id": "event100"}' \
+  https://your-server.com/api/app/flush_event_queue/v1
+```

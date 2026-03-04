@@ -1,0 +1,195 @@
+---
+title: "Introduction"
+description: "Get to know xyOps: the complete workflow automation and server monitoring platform"
+---
+
+## Welcome to xyOps
+
+xyOps is a next-generation system for job scheduling, workflow automation, server monitoring, alerting, and incident response—all combined into a single, cohesive platform. Built for developers and operations teams who want to control their automation stack without surrendering data, freedom, or visibility.
+
+<Note>
+xyOps is open source and BSD-licensed. No paywalls, no telemetry, no vendor lock-in.
+</Note>
+
+## Why xyOps?
+
+Most automation platforms focus on workflow orchestration—they run tasks, but they don't really help you see what's happening behind them. xyOps takes it further:
+
+<CardGroup cols={2}>
+  <Card title="Unified platform" icon="layer-group">
+    Job scheduling, workflow orchestration, server monitoring, alerting, and ticketing in one place. Everything talks to everything else.
+  </Card>
+  
+  <Card title="Real-time visibility" icon="eye">
+    Watch logs stream live, track resource usage, and see exactly what's running on which server at any moment.
+  </Card>
+  
+  <Card title="Integrated feedback loop" icon="arrows-rotate">
+    When an alert fires, emails include running jobs. One click opens a snapshot showing processes, CPU load, and network connections.
+  </Card>
+  
+  <Card title="Built for scale" icon="server">
+    Deploy lightweight satellite workers across your infrastructure. Supports Docker, Linux, macOS, and Windows.
+  </Card>
+</CardGroup>
+
+## Core concepts
+
+### Events and workflows
+
+<AccordionGroup>
+  <Accordion title="Events" icon="calendar">
+    An event defines **what** to run (a plugin plus parameters), **where** to run it (servers or groups), **when** to run (triggers), and **how** to control and react (limits and actions). Each time an event runs, it launches a job.
+    
+    Use events for simple automation tasks like scheduled backups, health checks, or maintenance scripts.
+    
+    [Learn more about Events](/events)
+  </Accordion>
+  
+  <Accordion title="Workflows" icon="diagram-project">
+    A workflow is a visual graph that chains jobs with control flow. A workflow run becomes a parent job that launches sub-jobs on its nodes. You can fan out, join, repeat, multiplex across servers, and attach limits/actions per node.
+    
+    Use workflows when you need orchestration, branching, or parallelism.
+    
+    [Learn more about Workflows](/workflows)
+  </Accordion>
+</AccordionGroup>
+
+### Triggers: when jobs run
+
+Triggers control when events and workflows are allowed to run:
+
+- **Manual**: Allow a user or API to launch on demand
+- **Schedule**: Specify hours/minutes/days like cron, with optional timezones
+- **Interval**: Run every N seconds starting from a timestamp
+- **Single Shot**: Run once at an exact time
+- **Plugin**: Custom trigger logic provided by a plugin
+- **Range and Blackout**: Permit or block launches between specific time ranges
+
+<Tip>
+Triggers support catch-up mode to replay missed schedules, delays to defer launch, and second-level precision for time-sensitive tasks.
+</Tip>
+
+### Plugins: what runs
+
+Event Plugins are the code that runs your jobs. Built-in options include:
+
+- **Shell Plugin**: Run arbitrary shell scripts/commands
+- **HTTP Request Plugin**: Call HTTP(S) endpoints
+- **Docker Plugin**: Run scripts inside containers
+- **Test Plugin**: Emit sample data/files for testing flows
+
+You can write your own plugins in any language. Plugins read a JSON job context on STDIN and write JSON status updates to STDOUT.
+
+[Plugin documentation](/plugins)
+
+### Actions and limits
+
+<CardGroup cols={2}>
+  <Card title="Limits" icon="gauge-high">
+    Self-imposed constraints such as:
+    - Max Run Time
+    - Max Output Size
+    - Max CPU/Memory
+    - Max Concurrent Jobs
+    - Max Queue
+    - Max Retries
+    
+    Limits can apply tags, send notifications, take snapshots, and optionally abort jobs.
+    
+    [Limits documentation](/limits)
+  </Card>
+  
+  <Card title="Actions" icon="bolt">
+    Reactions to job outcomes:
+    - Start, success, error, warning, critical, abort
+    - Tag-based triggers
+    - Alert state changes
+    
+    Action types include email, web hook, run job, ticket, snapshot, and more.
+    
+    [Actions documentation](/actions)
+  </Card>
+</CardGroup>
+
+## Architecture overview
+
+xyOps uses a distributed architecture designed for reliability and scale:
+
+<Steps>
+  <Step title="Conductor servers">
+    Run the full xyOps stack: scheduling, routing, storage, and UI/API. Multi-conductor setups support automatic failover with primary election.
+  </Step>
+  
+  <Step title="Satellite workers (xySat)">
+    Lightweight agents that run on your servers. They execute jobs, collect metrics, and maintain persistent WebSocket connections to conductors.
+  </Step>
+  
+  <Step title="Storage backends">
+    Choose from SQLite (default), S3-compatible storage (MinIO, AWS S3), or other engines. Multi-conductor setups require external storage.
+  </Step>
+</Steps>
+
+<Warning>
+Conductor servers must be addressable on your network by hostname. This is how worker servers connect to the platform.
+</Warning>
+
+## Key features at a glance
+
+<CardGroup cols={3}>
+  <Card title="Job scheduling" icon="calendar-days">
+    Beyond cron: intervals, single-shot, blackout windows, catch-up, and second-level precision.
+  </Card>
+  
+  <Card title="Visual workflows" icon="sitemap">
+    Graphical editor to connect events, triggers, actions, and monitors into pipelines.
+  </Card>
+  
+  <Card title="Server monitoring" icon="chart-line">
+    Define exactly what to monitor. Get notified the moment things go wrong.
+  </Card>
+  
+  <Card title="Smart alerts" icon="bell">
+    Rich alerting with full customization and complex triggers. Link alerts to jobs and tickets.
+  </Card>
+  
+  <Card title="Built for fleets" icon="layer-group">
+    Scales from five servers to five thousand. Auto-failover, load balancing, and server groups.
+  </Card>
+  
+  <Card title="Developer-friendly" icon="code">
+    Full REST API, plugin system in any language, expression-based queries, and comprehensive docs.
+  </Card>
+</CardGroup>
+
+## Next steps
+
+Ready to get started? Here are some suggested paths:
+
+<CardGroup cols={2}>
+  <Card title="Quickstart guide" icon="rocket" href="/introduction">
+    Get xyOps running locally in minutes with Docker. Create your first event and run your first job.
+  </Card>
+  
+  <Card title="Self-hosting guide" icon="server" href="/self-hosting">
+    Deploy xyOps on your infrastructure. Covers Docker deployment, worker setup, TLS, and storage backends.
+  </Card>
+  
+  <Card title="API reference" icon="code" href="/api/overview">
+    Explore the complete REST API for programmatic control of events, jobs, servers, and more.
+  </Card>
+  
+  <Card title="Configuration" icon="gear" href="/configuration">
+    Deep dive into xyOps configuration options, environment variables, and advanced settings.
+  </Card>
+</CardGroup>
+
+## Open source commitment
+
+xyOps will always be open-licensed and OSI-approved. No rug pulls.
+
+Read our [Longevity Pledge](https://github.com/pixlcore/xyops/blob/main/LONGEVITY.md) and [Governance Model](https://github.com/pixlcore/xyops/blob/main/GOVERNANCE.md) to learn how we preserve openness, reliability, and fairness.
+
+<Note>
+Licensed under **BSD-3-Clause**. See the [LICENSE](https://github.com/pixlcore/xyops/blob/main/LICENSE.md) for details.
+</Note>

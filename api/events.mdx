@@ -1,0 +1,354 @@
+---
+title: Events API
+description: Create, update, and manage scheduled events and workflows
+---
+
+## Overview
+
+Events define jobs to run including what, when, and how. Use these endpoints to list, fetch, create, update, delete events, and trigger runs immediately.
+
+## List Events
+
+`GET /api/app/get_events/v1`
+
+Fetch all event definitions. No specific privilege is required beyond a valid user session or API Key.
+
+### Response
+
+<ResponseField name="code" type="number" required>
+  Response code (0 = success)
+</ResponseField>
+
+<ResponseField name="rows" type="array" required>
+  Array of event objects
+</ResponseField>
+
+<ResponseField name="list" type="object" required>
+  Metadata including total length
+</ResponseField>
+
+### Example
+
+```bash cURL
+curl -H "X-API-Key: YOUR_API_KEY" \
+  https://your-server.com/api/app/get_events/v1
+```
+
+```json Response
+{
+  "code": 0,
+  "rows": [
+    {
+      "id": "event100",
+      "title": "Daily Backup",
+      "enabled": true,
+      "category": "maintenance",
+      "targets": ["main"],
+      "plugin": "shellplug",
+      "triggers": [
+        {
+          "type": "schedule",
+          "enabled": true,
+          "hours": [2],
+          "minutes": [0]
+        }
+      ]
+    }
+  ],
+  "list": { "length": 1 }
+}
+```
+
+## Get Event
+
+`GET /api/app/get_event/v1`
+
+Fetch a single event definition by ID including currently active jobs.
+
+### Parameters
+
+<ParamField path="id" type="string" required>
+  Event ID to fetch
+</ParamField>
+
+### Response
+
+<ResponseField name="event" type="object">
+  Complete event definition
+</ResponseField>
+
+<ResponseField name="jobs" type="array">
+  Array of currently active jobs for this event
+</ResponseField>
+
+<ResponseField name="queued" type="number">
+  Count of queued jobs
+</ResponseField>
+
+### Example
+
+```bash cURL
+curl -H "X-API-Key: YOUR_API_KEY" \
+  "https://your-server.com/api/app/get_event/v1?id=event100"
+```
+
+## Create Event
+
+`POST /api/app/create_event/v1`
+
+Create a new event definition. Requires the `create_events` privilege.
+
+### Parameters
+
+<ParamField path="title" type="string" required>
+  Display name for the event
+</ParamField>
+
+<ParamField path="enabled" type="boolean" required>
+  Whether the event is active
+</ParamField>
+
+<ParamField path="category" type="string" required>
+  Category ID for organization
+</ParamField>
+
+<ParamField path="targets" type="array" required>
+  Array of server group IDs or hostnames to run on
+</ParamField>
+
+<ParamField path="plugin" type="string" required>
+  Plugin ID to execute
+</ParamField>
+
+<ParamField path="algo" type="string" required>
+  Target selection algorithm: `random`, `round_robin`, `least_cpu`, `least_mem`, `prefer_first`, or `multiplex`
+</ParamField>
+
+<ParamField path="params" type="object">
+  Plugin-specific parameters
+</ParamField>
+
+<ParamField path="triggers" type="array">
+  Array of trigger definitions (schedule, manual, etc.)
+</ParamField>
+
+<ParamField path="limits" type="array">
+  Resource limits (memory, CPU, time, etc.)
+</ParamField>
+
+<ParamField path="actions" type="array">
+  Actions to perform on job completion
+</ParamField>
+
+<ParamField path="id" type="string">
+  Custom event ID (auto-generated if omitted)
+</ParamField>
+
+### Example
+
+<CodeGroup>
+
+```bash cURL
+curl -X POST \
+  -H "Content-Type: application/json" \
+  -H "X-API-Key: YOUR_API_KEY" \
+  -d '{
+    "title": "Daily Backup",
+    "enabled": true,
+    "category": "maintenance",
+    "targets": ["main"],
+    "plugin": "shellplug",
+    "algo": "random",
+    "params": {
+      "script": "#!/bin/bash\n\nbackup.sh\n"
+    },
+    "triggers": [
+      {
+        "type": "schedule",
+        "enabled": true,
+        "hours": [2],
+        "minutes": [0]
+      }
+    ]
+  }' \
+  https://your-server.com/api/app/create_event/v1
+```
+
+```json Response
+{
+  "code": 0,
+  "event": {
+    "id": "e1234abcd",
+    "title": "Daily Backup",
+    "enabled": true,
+    "username": "admin",
+    "created": 1234567890,
+    "modified": 1234567890
+  }
+}
+```
+
+</CodeGroup>
+
+## Update Event
+
+`POST /api/app/update_event/v1`
+
+Update an existing event. Requires the `edit_events` privilege. The request is shallow-merged into the existing event.
+
+### Parameters
+
+<ParamField path="id" type="string" required>
+  Event ID to update
+</ParamField>
+
+<ParamField path="..." type="any">
+  Any event properties to update (title, enabled, params, etc.)
+</ParamField>
+
+<ParamField path="update_state" type="object">
+  Optional state updates (e.g., cursor for catch-up mode)
+</ParamField>
+
+### Example
+
+```bash cURL
+curl -X POST \
+  -H "Content-Type: application/json" \
+  -H "X-API-Key: YOUR_API_KEY" \
+  -d '{
+    "id": "event100",
+    "enabled": false
+  }' \
+  https://your-server.com/api/app/update_event/v1
+```
+
+## Delete Event
+
+`POST /api/app/delete_event/v1`
+
+Delete an event definition. Requires the `delete_events` privilege. Deletion is blocked if any jobs are currently active.
+
+### Parameters
+
+<ParamField path="id" type="string" required>
+  Event ID to delete
+</ParamField>
+
+<ParamField path="delete_jobs" type="boolean">
+  If true, also delete all historical jobs for this event (performed in background)
+</ParamField>
+
+### Example
+
+```bash cURL
+curl -X POST \
+  -H "Content-Type: application/json" \
+  -H "X-API-Key: YOUR_API_KEY" \
+  -d '{
+    "id": "event100",
+    "delete_jobs": true
+  }' \
+  https://your-server.com/api/app/delete_event/v1
+```
+
+## Run Event
+
+`POST /api/app/run_event/v1`
+
+Run an event on demand with optional parameter overrides. Requires the `run_jobs` privilege.
+
+### Parameters
+
+<ParamField path="id" type="string">
+  Event ID to run (either id or title required)
+</ParamField>
+
+<ParamField path="title" type="string">
+  Event title to run (alternative to id)
+</ParamField>
+
+<ParamField path="params" type="object">
+  Override event parameters
+</ParamField>
+
+<ParamField path="input" type="object">
+  Optional input data or files for the job
+</ParamField>
+
+<ParamField path="test" type="boolean">
+  If true, bypasses manual trigger and enabled checks
+</ParamField>
+
+### Response
+
+<ResponseField name="id" type="string">
+  The newly created job ID
+</ResponseField>
+
+### Example
+
+<CodeGroup>
+
+```bash cURL
+curl -X POST \
+  -H "Content-Type: application/json" \
+  -H "X-API-Key: YOUR_API_KEY" \
+  -d '{
+    "id": "event100",
+    "params": {
+      "custom_param": "value"
+    }
+  }' \
+  https://your-server.com/api/app/run_event/v1
+```
+
+```json Response
+{
+  "code": 0,
+  "id": "jabc123def"
+}
+```
+
+</CodeGroup>
+
+## Get Event History
+
+`GET /api/app/get_event_history/v1`
+
+Fetch revision history for a specific event from the activity log.
+
+### Parameters
+
+<ParamField path="id" type="string" required>
+  Event ID
+</ParamField>
+
+<ParamField path="offset" type="number">
+  Row offset for pagination (default: 0)
+</ParamField>
+
+<ParamField path="limit" type="number">
+  Row limit for pagination (default: 1)
+</ParamField>
+
+### Response
+
+```json
+{
+  "code": 0,
+  "rows": [
+    {
+      "action": "event_update",
+      "username": "admin",
+      "description": "Updated title",
+      "date": 1234567890
+    }
+  ],
+  "list": { "length": 1 }
+}
+```
+
+<Note>
+Events must have an enabled `manual` trigger to be run via the API, unless you pass `test: true`.
+</Note>
